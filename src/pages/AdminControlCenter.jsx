@@ -100,8 +100,8 @@ export default function AdminControlCenter() {
   async function saveCommercialSettings(changes) {
     const reason = window.prompt('Reason for this commercial-program setting change:');
     if (!reason) return;
-    setBusy(true);setError('');
-    try { await admin.updateCommercialSettings(changes,reason);await load(); }
+    setBusy(true);setError('');setSuccess('');
+    try { await admin.updateCommercialSettings(changes,reason);await load();setSuccess('Commercial settings saved. The requested change is now active.'); }
     catch(caught){setError(caught?.message||'Commercial settings could not be saved.');setBusy(false);}
   }
 

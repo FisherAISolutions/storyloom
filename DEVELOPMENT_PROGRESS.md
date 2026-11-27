@@ -167,6 +167,15 @@ Rollback plan: take a fresh logical production backup before migrations; keep th
 
 Merge the verified release to `main`, confirm Vercel is Ready, then run controlled authenticated Stripe sandbox acceptance tests. Keep live mode, Connect payouts, automated affiliate payouts, commercial selling, and print fulfillment disabled.
 
+## Milestone: standard-platform launch readiness corrections (local)
+
+- Commercial activation now surfaces the exact inactive-policy prerequisite and confirms successful saves. Sandbox/test mode does not itself block activation; seller, affiliate, and referral policy gates remain authoritative.
+- Added a secret-authenticated, service-role-only referral reward runner. Existing row locks and unique request IDs provide concurrency safety and duplicate prevention; scheduling remains inactive until the cron secret and schedule are explicitly configured.
+- AI usage now records provider-reported text input, image input, cached input, and image output tokens separately when supplied. Missing fields remain NULL. Effective-dated official text-model pricing is configured for `gpt-5.6-sol` and its `gpt-6.2-sol` successor without changing the deployed model; unavailable image pricing continues to return an unpriced result rather than an invented cost.
+- Reader turns use a dedicated curved sheet with perspective, changing curvature, depth, and directional shadows across the existing 1.05-second transition. Reduced-motion behavior remains unchanged; final device/browser visual acceptance remains a release smoke test.
+- Living Storybooks remains disabled by default with no public purchase UI, worker, provider call, or infrastructure activation.
+- Focused launch, commercial lifecycle, reader, and disabled-premium validation passed. Production migration, function deployment, push, and activation remain pending Owner approval.
+
 ## Milestone: marketplace, affiliate, referral, and payout completion (local)
 
 - Added a forward-only, disabled-by-default commercial migration for seller eligibility, author and affiliate payout ledgers, customer referrals, policy acceptance, fraud-review flags, and prospective 80/20 marketplace economics.

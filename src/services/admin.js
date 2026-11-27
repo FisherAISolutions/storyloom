@@ -4,8 +4,15 @@ import { ServiceError } from '@/services/errors';
 async function rpc(name, input = {}) {
   const { data, error } = await getSupabaseClient().rpc(name, input);
   if (error) {
-    const denied = /ADMIN_REQUIRED|OWNER_REQUIRED|ROLE_NOT_ASSIGNABLE|LAST_OWNER_REQUIRED/.test(error.message || '');
-    throw new ServiceError(denied ? 'PERMISSION_DENIED' : 'ADMIN_ERROR', denied ? 'You do not have permission for that administrative action.' : 'The administrative action could not be completed.');
+    const message = error.message || '';
+    const denied = /ADMIN_REQUIRED|OWNER_REQUIRED|ROLE_NOT_ASSIGNABLE|LAST_OWNER_REQUIRED/.test(message);
+    const prerequisite = {
+      SELLER_POLICY_NOT_ACTIVE: 'Activate the Marketplace Seller policy before enabling paid selling.',
+      AFFILIATE_POLICY_NOT_ACTIVE: 'Activate the Affiliate policy before enabling affiliate commissions.',
+      REFERRAL_POLICY_NOT_ACTIVE: 'Activate the Customer Referral policy before enabling referral rewards.',
+      REASON_REQUIRED: 'Enter a reason of at least three characters.',
+    }[Object.keys({ SELLER_POLICY_NOT_ACTIVE: 1, AFFILIATE_POLICY_NOT_ACTIVE: 1, REFERRAL_POLICY_NOT_ACTIVE: 1, REASON_REQUIRED: 1 }).find((code) => message.includes(code))];
+    throw new ServiceError(denied ? 'PERMISSION_DENIED' : prerequisite ? 'PREREQUISITE_REQUIRED' : 'ADMIN_ERROR', denied ? 'You do not have permission for that administrative action.' : prerequisite || 'The administrative action could not be completed.');
   }
   return data;
 }

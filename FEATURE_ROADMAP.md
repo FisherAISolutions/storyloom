@@ -155,14 +155,14 @@ Legend: `[x]` means implemented and verified at the appropriate recorded level. 
 - [x] Security and RLS verification — Existing production ownership and isolation controls were verified; new migrations require their own staging checks.
 - [ ] Privacy protections for children — Core private ownership protections exist; marketplace-specific privacy review remains.
 - [ ] Error handling — Existing handling is implemented; full launch-level verification remains.
-- [x] AI cost monitoring.
+- [x] AI cost monitoring — Provider-reported text/image/cache/output usage fields and effective-dated text pricing are implemented locally; unavailable prices remain explicitly unpriced.
 - [ ] Mobile testing.
 - [ ] Accessibility.
 - [ ] Marketplace content moderation.
 - [ ] Production deployment checks — Admin and multi-provider releases passed deployment, route, authorization, and safe-default smoke checks; repeat for every release.
 - [ ] Backup and recovery planning — This additive release used an explicit no-backup waiver; verified recovery tooling remains required for future higher-risk migrations.
 - [ ] End-to-end purchase testing — Non-payment entitlement and preview boundaries pass in staging; isolated Stripe sandbox credentials, webhook endpoint, and test-mode Checkout are still required.
-- [ ] Launch readiness.
+- [ ] Launch readiness — Focused local corrections for commercial feedback, referral scheduling, AI usage accounting, and physical page-turn animation pass; production rollout and controlled live-mode acceptance remain.
 
 ## L. Premium Living Storybooks
 

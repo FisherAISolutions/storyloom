@@ -62,3 +62,6 @@ verify_jwt = false
 
 [functions.payout-transfer]
 verify_jwt = false
+
+[functions.referral-rewards-runner]
+verify_jwt = false
