@@ -14,14 +14,18 @@ const shared = read('supabase/functions/_shared/billing.ts');
 const edge = read('supabase/functions/story-ai/index.ts');
 const starter = read('supabase/migrations/20260813000000_starter_paid_plan.sql');
 const launch = read('supabase/migrations/20260825000000_launch_pricing_credit_packs.sql');
+const prelaunch = read('supabase/migrations/20260827000000_prelaunch_billing_character_archival.sql');
 
 test('Checkout authenticates and maps plan keys instead of accepting prices', () => {
   assert.ok(checkout.indexOf('await authenticate(request)') < checkout.indexOf("stripe('checkout/sessions'"));
   assert.match(checkout, /typeof body\.plan_key !== 'string'/);
-  assert.match(checkout, /Object\.keys\(body\)\.some\(\(key\) => key !== 'plan_key'\)/);
+  assert.match(checkout, /Object\.keys\(body\)\.some\(\(key\) => !\['plan_key','request_id'\]\.includes\(key\)\)/);
+  assert.match(checkout, /uuidPattern\.test\(body\.request_id\|\|''\)/);
+  assert.match(checkout, /claim_subscription_checkout/);
+  assert.match(checkout, /integration_identifier:`mystorybook-subscription-/);
   assert.doesNotMatch(checkout, /body\.(price|price_id|stripe_price_id|customer)/);
   assert.match(checkout, /billing_plans/);
-  assert.match(checkout, /\.in\('status', \['active','trialing'\]\)/);
+  assert.match(prelaunch, /status in\('active','trialing'\).*current_period_end>now\(\)/s);
   assert.match(checkout, /USE_PORTAL/);
 });
 

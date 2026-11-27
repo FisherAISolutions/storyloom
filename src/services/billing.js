@@ -38,6 +38,7 @@ export async function getEntitlements() {
 
 export const getSubscription = getEntitlements;
 export const getUsage = getEntitlements;
-export const createCheckout = (planKey) => invoke('billing-checkout', { plan_key: planKey });
+export const createCheckout = (planKey, requestId=crypto.randomUUID()) => invoke('billing-checkout', { plan_key: planKey, request_id: requestId });
 export const createCreditCheckout = (productKey, requestId=crypto.randomUUID()) => invoke('credit-checkout', { product_key: productKey, request_id: requestId });
 export const createPortalSession = () => invoke('billing-portal');
+export async function getCheckoutFulfillment(sessionId) { const {data,error}=await getSupabaseClient().rpc('get_checkout_fulfillment',{p_session_id:sessionId});if(error)throw new ServiceError('BILLING_ERROR','Purchase confirmation could not be loaded.');return data; }

@@ -3,7 +3,7 @@ import { analyzeChildCharacter, generateCharacterImage } from '@/lib/storyStudio
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, Pencil, Sparkles, Upload } from 'lucide-react';
+import { Loader2, Pencil, Sparkles, Trash2, Upload } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import PrivateImage from '@/components/PrivateImage';
 import CharacterBibleFields from '@/components/CharacterBibleFields';
@@ -29,6 +29,8 @@ export default function Characters() {
   const [progress, setProgress] = useState('');
   const [editing, setEditing] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [deleting, setDeleting] = useState(null);
+  const [removing, setRemoving] = useState(false);
   const { toast } = useToast();
 
   async function load() {
@@ -134,6 +136,20 @@ export default function Characters() {
     setSavingEdit(false);
   }
 
+  async function removeCharacter() {
+    if (!deleting) return;
+    setRemoving(true);
+    try {
+      await charactersService.remove(deleting.id);
+      toast({ title: 'Character removed from your library', description: `${deleting.name} will no longer appear when creating new stories. Existing books keep their saved character details.` });
+      setDeleting(null);
+      await load();
+    } catch (error) {
+      toast({ title: 'Character could not be removed', description: error?.message || 'Please try again.', variant: 'destructive' });
+    }
+    setRemoving(false);
+  }
+
   return (
     <div className="mx-auto max-w-6xl space-y-10">
       <div>
@@ -169,7 +185,7 @@ export default function Characters() {
             {characters.map((character) => (
               <div key={character.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
                 <div className="relative aspect-square overflow-hidden"><PrivateImage bucket={STORAGE_BUCKETS.CHARACTER_IMAGES} path={character.character_image_path} alt={character.name} fittingType="fill" className="h-full w-full" fallback={<div className="flex h-full items-center justify-center bg-gradient-to-br from-amber-50 to-sky-50 px-4 text-center text-sm text-stone-500">{character.species || character.character_kind || 'Character'}</div>} /></div>
-                <div className="p-3"><h3 className="font-display text-base font-semibold">{character.name}</h3><p className="text-xs capitalize text-stone-400">{character.species || character.character_kind}{character.age ? ` · Age ${character.age}` : ''}</p><Button variant="ghost" size="sm" onClick={() => startEdit(character)} className="mt-2 h-8 rounded-full px-2 text-xs"><Pencil className="mr-1 h-3 w-3" /> Review details</Button></div>
+                <div className="p-3"><h3 className="font-display text-base font-semibold">{character.name}</h3><p className="text-xs capitalize text-stone-400">{character.species || character.character_kind}{character.age ? ` · Age ${character.age}` : ''}</p><div className="mt-2 flex flex-wrap gap-1"><Button variant="ghost" size="sm" onClick={() => startEdit(character)} className="h-8 rounded-full px-2 text-xs"><Pencil className="mr-1 h-3 w-3" /> Review details</Button><Button variant="ghost" size="sm" onClick={() => setDeleting(character)} className="h-8 rounded-full px-2 text-xs text-red-700 hover:bg-red-50 hover:text-red-800"><Trash2 className="mr-1 h-3 w-3" /> Delete</Button></div></div>
               </div>
             ))}
           </div>
@@ -184,6 +200,7 @@ export default function Characters() {
           <Button onClick={saveEdit} disabled={savingEdit} className="mt-6 rounded-full bg-[#087f7c] hover:bg-[#066c69]">{savingEdit && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save reviewed details</Button>
         </div>
       )}
+      {deleting && <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/45 p-4" role="presentation"><section role="dialog" aria-modal="true" aria-labelledby="remove-character-title" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"><h2 id="remove-character-title" className="font-display text-2xl font-semibold">Remove {deleting.name}?</h2><p className="mt-3 text-sm leading-6 text-stone-600">This removes the character from your reusable character library and future story selection. Existing completed books keep their Character Bible snapshots, illustrations, and continuity.</p><p className="mt-3 text-xs text-stone-500">This is library removal, not a permanent personal-data erasure request. Private source photos and portraits are retained when existing books may still rely on them.</p><div className="mt-6 flex justify-end gap-3"><Button variant="outline" disabled={removing} onClick={() => setDeleting(null)}>Keep character</Button><Button className="bg-red-700 hover:bg-red-800" disabled={removing} onClick={() => void removeCharacter()}>{removing&&<Loader2 className="mr-2 h-4 w-4 animate-spin"/>}Remove character</Button></div></section></div>}
     </div>
   );
 }

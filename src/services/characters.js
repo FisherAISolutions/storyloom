@@ -13,6 +13,7 @@ export const CHARACTER_COLUMNS = [
   'id', 'user_id', 'name', 'age', 'description', 'photo_path',
   'character_image_path', 'character_kind', 'species', 'pronouns', 'appearance_bible',
   'appearance_locked', 'bible_version', 'created_at', 'updated_at',
+  'archived_at',
 ].join(',');
 
 export const CHARACTER_WRITE_FIELDS = [
@@ -32,6 +33,7 @@ export async function list() {
     .from('child_characters')
     .select(CHARACTER_COLUMNS)
     .eq('user_id', user.id)
+    .is('archived_at', null)
     .order('created_at', { ascending: false });
 
   if (error) throw toServiceError(error, 'Characters could not be loaded');
@@ -103,15 +105,7 @@ export async function update(id, input) {
 
 export async function remove(id) {
   const characterId = requireId(id, 'Character ID');
-  const user = await requireAuthenticatedUser();
-  const { data, error } = await getSupabaseClient()
-    .from('child_characters')
-    .delete()
-    .eq('id', characterId)
-    .eq('user_id', user.id)
-    .select('id')
-    .maybeSingle();
-
-  if (error) throw toServiceError(error, 'Character deletion');
-  if (!data) throw new ServiceError('NOT_FOUND', 'The requested character was not found.');
+  await requireAuthenticatedUser();
+  const { error } = await getSupabaseClient().rpc('archive_character', { p_character_id: characterId });
+  if (error) throw toServiceError(error, 'Character removal');
 }

@@ -99,6 +99,7 @@ function AppRoutes() {
           <Route path="/affiliate" element={withPageLoader(<AffiliateDashboard />)} />
           <Route path="/referrals" element={withPageLoader(<ReferralDashboard />)} />
           <Route path="/author" element={withPageLoader(<AuthorDashboard />)} />
+          <Route path="/author/dashboard" element={<Navigate to="/author" replace />} />
           <Route path="/purchases" element={withPageLoader(<BuyerLibrary />)} />
           <Route path="/community/:slug/personalize" element={withPageLoader(<PersonalizeStory />)} />
           <Route element={<AdminRoute />}>

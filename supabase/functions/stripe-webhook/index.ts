@@ -29,7 +29,10 @@ async function syncSubscription(subscription: any) {
   if (planLookup.error || !planLookup.data) throw new BillingError('PLAN_UNMAPPED', 'Stripe price is not mapped to a plan.', 409);
   const userId = await userForCustomer(customerId, subscription.metadata?.supabase_user_id);
   const periodStart = timestamp(subscription.current_period_start ?? item?.current_period_start); const periodEnd = timestamp(subscription.current_period_end ?? item?.current_period_end);
-  const payload = { user_id: userId, stripe_subscription_id: subscription.id, stripe_customer_id: customerId, stripe_price_id: priceId, plan_key: planLookup.data.plan_key, status: subscription.status, current_period_start: periodStart, current_period_end: periodEnd, cancel_at_period_end: Boolean(subscription.cancel_at_period_end), trial_end: timestamp(subscription.trial_end) };
+  let scheduledPlanKey:string|null=null;let scheduledChangeAt:string|null=null;
+  const scheduleId=objectId(subscription.schedule);
+  if(!subscription.cancel_at_period_end&&scheduleId){const schedule=await stripeGet(`subscription_schedules/${encodeURIComponent(scheduleId)}`);const now=Math.floor(Date.now()/1000);const next=(schedule?.phases||[]).find((phase:any)=>Number(phase?.start_date)>now);const nextPrice=objectId(next?.items?.[0]?.price);if(nextPrice&&nextPrice!==priceId){const mapped=await service.from('billing_plans').select('plan_key').eq('stripe_price_id',nextPrice).maybeSingle();if(mapped.error)throw new BillingError('DATABASE','Scheduled plan lookup failed.',500);scheduledPlanKey=mapped.data?.plan_key||null;scheduledChangeAt=timestamp(next.start_date);}}
+  const payload = { user_id: userId, stripe_subscription_id: subscription.id, stripe_customer_id: customerId, stripe_price_id: priceId, plan_key: planLookup.data.plan_key, status: subscription.status, current_period_start: periodStart, current_period_end: periodEnd, cancel_at_period_end: Boolean(subscription.cancel_at_period_end), trial_end: timestamp(subscription.trial_end),scheduled_plan_key:scheduledPlanKey,scheduled_change_at:scheduledChangeAt };
   const saved = await service.from('subscriptions').upsert(payload, { onConflict: 'stripe_subscription_id' });
   if (saved.error) throw new BillingError('DATABASE', 'Subscription sync failed.', 500);
 }
@@ -114,6 +117,7 @@ async function recordCreditPurchase(session: any) {
 }
 
 async function failCreditCheckout(session:any){if(session?.metadata?.purchase_type!=='ai_credits')return;const claimId=session.metadata.checkout_claim_id;if(!claimId)return;const failed=await service.rpc('complete_credit_checkout_request',{p_id:claimId,p_session_id:session.id||'',p_success:false});if(failed.error)throw new BillingError('DATABASE','Credit checkout failure could not be recorded.',500);}
+async function completeSubscriptionCheckout(session:any,success:boolean){if(session?.metadata?.purchase_type!=='subscription')return;const claimId=session.metadata.checkout_claim_id;if(!claimId)return;const saved=await service.rpc('complete_subscription_checkout_request',{p_id:claimId,p_session_id:session.id||'',p_success:success});if(saved.error)throw new BillingError('DATABASE','Subscription checkout state could not be recorded.',500);}
 
 async function failMarketplaceCheckout(session: any) {
   if (session?.metadata?.purchase_type !== 'marketplace_book') return;
@@ -177,8 +181,9 @@ Deno.serve(async (request) => {
       if (userId && customerId) { const saved = await service.from('stripe_customers').upsert({ user_id: userId, stripe_customer_id: customerId }, { onConflict: 'user_id' }); if (saved.error) throw new BillingError('DATABASE', 'Customer mapping failed.', 500); }
       await recordMarketplacePurchase(session);
       await recordCreditPurchase(session);
+      if(session?.payment_status!=='unpaid')await completeSubscriptionCheckout(session,true);
       // Checkout completion is reconciliation only for subscriptions. Subscription entitlement still comes only from a valid subscription event.
-    } else if (event.type === 'checkout.session.async_payment_failed') { await failMarketplaceCheckout(event.data?.object); await failCreditCheckout(event.data?.object); }
+    } else if (event.type === 'checkout.session.async_payment_failed') { await failMarketplaceCheckout(event.data?.object); await failCreditCheckout(event.data?.object);await completeSubscriptionCheckout(event.data?.object,false); }
     else if (subscriptionEvents.has(event.type)) await syncSubscription(event.data?.object);
     else if (event.type === 'invoice.paid') await recordPaidInvoice(event.data?.object);
     else if (event.type === 'invoice.payment_failed') await syncFailedInvoice(event.data?.object);
