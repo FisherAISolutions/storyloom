@@ -4,7 +4,7 @@
 
 ## Current milestone
 
-The Immagined parent-platform rebrand is deployed from production commit `1685f2f`. MyStorybook AI remains the existing children's book studio; application routes, billing product keys, Stripe mappings, stored content, and project infrastructure are unchanged. Both Immagined and legacy domains serve the release over HTTPS. The new primary domain still requires the documented Supabase Auth URL and Edge Function origin configuration before authenticated/generation/billing acceptance can pass there.
+The Immagined parent-platform rebrand is deployed. Final prelaunch corrections and the disabled Living Storybooks foundation are being integrated on top of that production baseline. MyStorybook AI remains the existing children's book studio; all premium and commercial activation controls remain disabled.
 
 ## Git state
 
@@ -19,6 +19,12 @@ The Immagined parent-platform rebrand is deployed from production commit `1685f2
 - Deployed the Immagined wordmark, navy/purple platform identity, responsive homepage hierarchy, favicon, page titles, canonical/social metadata, manifest, robots, and sitemap while retaining MyStorybook AI studio and plan naming.
 - Verified 21 focused branding, authentication-boundary, and billing-contract tests, ESLint, the production build, and the responsive rendered homepage. Vercel reported the production deployment successful.
 - Removed public navigation to disabled affiliate/referral programs and guarded the support address behind an explicit verified-mailbox flag. No Stripe product, price, database, Edge Function, secret, customer content, or commercial activation setting changed.
+- Verified the existing Stripe sandbox test customer remains on Creator through December 27, 2026 with period-end cancellation, no remaining downgrade schedule, all recent webhook events successful, and permanent purchased balances of 22 story/275 image credits. The existing test subscription was not changed.
+- Corrected Billing visibility for complimentary balances, totals, expiration, tester allowance usage, cancellation, and scheduled plan changes. Checkout confirmation now waits for webhook-backed fulfillment and duplicate subscription Checkout is server-serialized/idempotent.
+- Added owner-only, audited complimentary-credit form controls and safe character-library archival that preserves existing books, snapshots, and private assets. Restored `/author/dashboard` compatibility using the existing authenticated Author Dashboard.
+- Improved the Interactive Reader with a 1.05-second two-phase page surface turn, midpoint content swap, narration-after-turn synchronization, remembered natural voice selection, and optional reduced-motion-safe cinematic drift.
+- Added a forward-only, disabled-by-default Living Storybooks foundation: private purchase/book/page-media/job ledgers, idempotent provider/callback keys, retries/leases/cost fields, owner-only audited controls, provider-neutral adapters, and a mock provider. No worker, provider credentials, checkout, public demo, or paid generation is active.
+- Added a dated provider review using official OpenAI, ElevenLabs, fal, and Runway sources. Video cost envelopes are documented; Azure pricing, privacy/legal review, final providers, and customer prices remain approval blockers.
 
 - Created dedicated confirmed staging Auth identities for an Author and Buyer through the supported Supabase Auth Admin API. Both retain the ordinary `user` profile role; no Owner/Admin privilege was assigned.
 - Created four clearly marked staging fixtures with canonical private artwork: a free published book, paid preview book, personalization-enabled paid book, and private book. Page ownership, Character Bible snapshots, World Bible/location/scene continuity, and Community relationships were verified.
@@ -68,6 +74,10 @@ The Immagined parent-platform rebrand is deployed from production commit `1685f2
 - No migration was reapplied, no Edge Function was redeployed, and no credits, roles, paid AI calls, Stripe actions, stories, or customer records were changed during smoke testing.
 
 ## Work in progress
+
+- Migrations `20260827000000_prelaunch_billing_character_archival.sql` and `20260828000000_living_storybooks_foundation.sql` are local and unapplied. They require database validation and explicit production approval.
+- AI Economics can safely price the deployed `gpt-5.6-sol` only through its temporary November 30, 2026 official promotional rate. Exact `gpt-image-2` per-operation cost cannot be represented safely from the current aggregated usage schema, so image/book margins remain intentionally unconfigured rather than fabricated.
+- Living Storybooks still requires an approved provider/model, child-data/privacy and commercial-terms review, durable worker/callback deployment, exact pricing, Stripe premium Checkout/refund wiring, signed private playback delivery, and an owner-approved synthetic-to-paid quality test plan.
 
 - Production database and Edge Function cutover to Connect-enabled Stripe sandbox `acct_1S5NiGH8FszCF9JP` is complete: migration `20260826000000` is applied; the six Family/Creator/Starter/credit-pack Price mappings are updated; the obsolete customer mapping was removed while its canceled subscription audit row was preserved; and `marketplace-checkout`, `seller-connect`, `payout-transfer`, and `stripe-webhook` are deployed. All commercial, referral, and payout flags remain disabled pending controlled test-mode acceptance.
 

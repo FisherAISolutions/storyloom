@@ -57,7 +57,8 @@ test('Checkout derives referral attribution from the authenticated user, not req
   assert.match(checkout, /affiliate_referrals/);
   assert.match(checkout, /referred_user_id', user\.id/);
   assert.doesNotMatch(checkout, /body\.(affiliate|referral)/);
-  assert.match(checkout, /Object\.keys\(body\).*key !== 'plan_key'/);
+  assert.match(checkout, /Object\.keys\(body\).*!\['plan_key','request_id'\]\.includes\(key\)/);
+  assert.match(checkout, /uuidPattern\.test\(body\.request_id\|\|''\)/);
 });
 
 test('legacy affiliate payouts remain disabled unless the new gated payout workflow is activated', () => {

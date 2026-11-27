@@ -164,6 +164,17 @@ Legend: `[x]` means implemented and verified at the appropriate recorded level. 
 - [ ] End-to-end purchase testing — Non-payment entitlement and preview boundaries pass in staging; isolated Stripe sandbox credentials, webhook endpoint, and test-mode Checkout are still required.
 - [ ] Launch readiness.
 
+## L. Premium Living Storybooks
+
+- [ ] Premium Reader experience — Local reader now uses realistic two-phase page turns, narration synchronization, saved voice choice, and optional lightweight motion; browser/device verification and deployment remain pending.
+- [ ] Premium narration — Private audio/timing schema, cached playback support, provider-neutral adapter, and disabled Owner controls are implemented locally; provider selection, generation worker, pricing, and paid validation remain.
+- [ ] Animated story pages — Private mixed static/video media schema, static fallback, provider-neutral adapter, and durable idempotent job ledger are implemented locally; real provider integration remains disabled.
+- [ ] Premium purchases — Server-authoritative purchase ledger foundation exists locally; no Stripe product, price, Checkout, charge, or customer-facing offer is active.
+- [ ] Premium generation jobs — Queue state, leases, retry limits, cancellation state, provider/callback idempotency, partial completion, and cost fields exist locally; a deployed asynchronous worker is still required.
+- [ ] Premium administrative controls — Owner-only audited activation flags and operational visibility are implemented locally, all defaulting OFF; migration/deployment pending.
+- [ ] Official public demo — Approval/publication fields and disabled control exist locally; public signed-media delivery, analytics, owner-approved media, and homepage CTA remain blocked.
+- [ ] Provider/privacy approval — Official pricing candidates documented as of 2026-11-27; child-image retention, deletion, commercial-use, music/SFX licensing, and legal review remain required.
+
 ## Roadmap maintenance rules
 
 1. Mark a checkbox `[x]` only when the feature is implemented and verified at the appropriate level.

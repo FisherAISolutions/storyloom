@@ -30,3 +30,5 @@ export const updateMarketplaceSettings = (basisPoints) => rpc('update_marketplac
 export const getFinancialOperations = () => rpc('admin_get_financial_operations');
 export const updateCommercialSettings = (settings, reason) => rpc('admin_update_commercial_settings', { p_settings: settings, p_reason: reason });
 export const activatePolicy = (key, version, reason) => rpc('admin_activate_policy', { p_policy_key: key, p_policy_version: version, p_reason: reason });
+export const getPremiumMediaSettings = () => rpc('admin_get_premium_media_settings');
+export const updatePremiumMediaSettings = (changes, reason) => rpc('admin_update_premium_media_settings', { p_changes: changes, p_reason: reason });

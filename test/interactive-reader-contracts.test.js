@@ -50,9 +50,26 @@ test('browser narration has controls, sentence highlighting, fallback, and auto 
 
 test('reader animations respect reduced-motion preferences',()=>{
   assert.match(styles,/reader-cover-arrive/);
-  assert.match(styles,/reader-flip-next/);
+  assert.match(styles,/reader-turn-next-out/);
+  assert.match(styles,/reader-turn-next-in/);
   assert.match(styles,/prefers-reduced-motion: reduce/);
   assert.match(styles,/\.reader-book-opening,[\s\S]*animation: none/);
+});
+
+test('page turns preserve outgoing content until the midpoint and narration waits for completion',()=>{
+  assert.match(reader,/const TURN_DURATION=1050/);
+  assert.match(reader,/setTurnPhase\('out'\)/);
+  assert.ok(reader.indexOf("setTurnPhase('out')")<reader.indexOf('setCurrent(target)'));
+  assert.match(reader,/onComplete\?\.\(\)/);
+  assert.match(reader,/performTurn\(next,'next',\(\)=>play\(next,0,token\)\)/);
+});
+
+test('voice and lightweight motion preferences remain local and reduced-motion safe',()=>{
+  assert.match(reader,/mystorybook-reader-voice/);
+  assert.match(reader,/natural\|neural\|premium\|enhanced/i);
+  assert.match(reader,/mystorybook-reader-motion/);
+  assert.match(reader,/disabled=\{reducedMotion\}/);
+  assert.match(styles,/reader-cinematic-drift/);
 });
 
 test('rapid navigation and narration cancellation are serialized',()=>{
