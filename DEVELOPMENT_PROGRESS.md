@@ -1,10 +1,10 @@
-# MyStoryBookAI Development Progress
+# Immagined Development Progress
 
 > Update this document at the end of each milestone, not after every small code change. Record only verified results and distinguish local implementation from production deployment.
 
 ## Current milestone
 
-The non-payment staging release rehearsal is complete on `codex/personalization-lifecycle-security`. All 23 migrations and `community-public` are deployed to staging, dedicated Author/Buyer identities and marked marketplace fixtures are present, and authenticated API/RLS checks pass. Owner browser testing awaits an explicitly authorized staging Owner; payment-function rehearsal awaits isolated Stripe sandbox secrets. Nothing in this feature release is deployed to production.
+The Immagined parent-platform rebrand is deployed from production commit `1685f2f`. MyStorybook AI remains the existing children's book studio; application routes, billing product keys, Stripe mappings, stored content, and project infrastructure are unchanged. Both Immagined and legacy domains serve the release over HTTPS. The new primary domain still requires the documented Supabase Auth URL and Edge Function origin configuration before authenticated/generation/billing acceptance can pass there.
 
 ## Git state
 
@@ -15,6 +15,10 @@ The non-payment staging release rehearsal is complete on `codex/personalization-
 - Baseline on `main`: `cac2571 fix: resolve Supabase JWT gateway blocking AI requests`
 
 ## Recently completed
+
+- Deployed the Immagined wordmark, navy/purple platform identity, responsive homepage hierarchy, favicon, page titles, canonical/social metadata, manifest, robots, and sitemap while retaining MyStorybook AI studio and plan naming.
+- Verified 21 focused branding, authentication-boundary, and billing-contract tests, ESLint, the production build, and the responsive rendered homepage. Vercel reported the production deployment successful.
+- Removed public navigation to disabled affiliate/referral programs and guarded the support address behind an explicit verified-mailbox flag. No Stripe product, price, database, Edge Function, secret, customer content, or commercial activation setting changed.
 
 - Created dedicated confirmed staging Auth identities for an Author and Buyer through the supported Supabase Auth Admin API. Both retain the ordinary `user` profile role; no Owner/Admin privilege was assigned.
 - Created four clearly marked staging fixtures with canonical private artwork: a free published book, paid preview book, personalization-enabled paid book, and private book. Page ownership, Character Bible snapshots, World Bible/location/scene continuity, and Community relationships were verified.
@@ -106,6 +110,9 @@ The non-payment staging release rehearsal is complete on `codex/personalization-
 - Verified the live home, `/admin`, and `/billing` routes return HTTP 200. The unchanged billing checkout function rejects unauthenticated access with HTTP 401. No image generation or Stripe payment was invoked.
 
 ## Known bugs and blockers
+
+- `www.immagined.com` is not yet present in the production Edge Function `ALLOWED_ORIGINS`; preflights currently fail closed. Apply the four-origin configuration in `docs/launch/IMMAGINED_REBRAND.md`, update Supabase Auth URLs, and verify callbacks before treating the new domain as fully operational. The existing `www.mystorybookai.online` origin remains accepted.
+- The monitored Immagined support mailbox is not yet confirmed. Keep `VITE_SUPPORT_EMAIL_VERIFIED=false` until it exists.
 
 - Frontend merge/Vercel deployment and authenticated Stripe test-mode acceptance remain to complete the current cutover. Real payments, live mode, commercial selling, and payouts remain disabled.
 

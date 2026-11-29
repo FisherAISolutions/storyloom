@@ -151,6 +151,7 @@ Legend: `[x]` means implemented and verified at the appropriate recorded level. 
 
 ## K. Platform Quality and Launch
 
+- [x] Immagined parent-platform branding — Production commit `1685f2f` is deployed with MyStorybook AI retained as the children's studio; Supabase domain configuration remains a manual acceptance step.
 - [x] Security and RLS verification — Existing production ownership and isolation controls were verified; new migrations require their own staging checks.
 - [ ] Privacy protections for children — Core private ownership protections exist; marketplace-specific privacy review remains.
 - [ ] Error handling — Existing handling is implemented; full launch-level verification remains.
