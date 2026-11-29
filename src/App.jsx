@@ -6,6 +6,7 @@ import { queryClientInstance } from '@/lib/query-client';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import ProtectedRoute, { AdminRoute, ModerationRoute, PublicOnlyRoute } from '@/components/ProtectedRoute';
 import ScrollToTop from '@/components/ScrollToTop';
+import PageMetadata from '@/components/PageMetadata';
 import PageNotFound from '@/lib/PageNotFound';
 import Layout from '@/components/Layout';
 import Login from '@/pages/Login';
@@ -117,6 +118,7 @@ export default function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router>
+          <PageMetadata />
           <ScrollToTop />
           <AppRoutes />
         </Router>

@@ -36,17 +36,18 @@ export default function Home() {
   useEffect(() => { communityService.listPublished(6).then(setCommunityStories).catch(() => {}); }, []);
   return (
     <div className="space-y-20">
-      <section className="relative -mx-5 -mt-8 overflow-hidden border-b border-amber-100 bg-[radial-gradient(circle_at_78%_25%,rgba(186,230,227,0.55),transparent_32%),linear-gradient(135deg,#fffdf8_0%,#fff8ef_55%,#f8fcfa_100%)] px-5 py-12 sm:py-16 md:px-10 lg:px-14">
+      <section className="relative -mx-5 -mt-8 overflow-hidden border-b border-violet-100 bg-[radial-gradient(circle_at_78%_25%,rgba(139,92,246,0.20),transparent_34%),radial-gradient(circle_at_15%_15%,rgba(99,102,241,0.12),transparent_28%),linear-gradient(135deg,#ffffff_0%,#f7f4ff_56%,#eef0ff_100%)] px-5 py-12 sm:py-16 md:px-10 lg:px-14">
         <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[0.82fr_1.18fr] lg:gap-8">
           <div className="max-w-xl">
+            <p className="mb-4 text-xs font-bold uppercase tracking-[.22em] text-violet-700">MyStorybook AI studio · by immagined.</p>
             <h1 className="font-display text-5xl font-semibold leading-[0.98] tracking-tight text-[#12304b] sm:text-6xl lg:text-7xl">
               Turn Your Child Into the Hero of <em className="not-italic text-[#ed6a5e]">Their Own Story</em>
             </h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-stone-700 md:text-lg">
-              Create personalized, beautifully illustrated storybooks starring your child. Upload a photo, choose an adventure and art style, and let AI bring their story to life.
+              Turn imagination into opportunity with personalized, beautifully illustrated storybooks. MyStorybook AI is the children’s book creation studio inside Immagined.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Button asChild size="lg" className="rounded-xl bg-[#087f7c] px-7 shadow-lg shadow-teal-900/10 hover:bg-[#066c69]">
+              <Button asChild size="lg" className="rounded-xl bg-[#5b32d6] px-7 shadow-lg shadow-violet-900/15 hover:bg-[#4724b2]">
                 <Link to="/create"><Wand2 className="mr-2 h-4 w-4" /> Create Their Story</Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="rounded-xl border-stone-300 bg-white/70 text-[#12304b]">

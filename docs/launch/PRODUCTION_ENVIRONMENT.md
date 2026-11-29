@@ -7,11 +7,12 @@ Replace every example value before launch. Never commit the real values.
 ```dotenv
 VITE_SUPABASE_URL=https://PROJECT_REF.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE
-VITE_SUPPORT_EMAIL=support@mystorybookai.online
+VITE_SUPPORT_EMAIL=
+VITE_SUPPORT_EMAIL_VERIFIED=false
 VITE_GOOGLE_AUTH_ENABLED=false
 ```
 
-All `VITE_*` values are included in the browser bundle. The Supabase publishable key is intentionally public and is constrained by Auth, grants, and RLS. `VITE_SUPPORT_EMAIL` is displayed on the public Support page; create and actively monitor `support@mystorybookai.online` before using the suggested value. Set `VITE_GOOGLE_AUTH_ENABLED=true` only after Google sign-in is configured and tested for the production Supabase project. Do not put OpenAI, Stripe secret, webhook secret, or Supabase service-role credentials in frontend variables.
+All `VITE_*` values are included in the browser bundle. The Supabase publishable key is intentionally public and is constrained by Auth, grants, and RLS. Keep `VITE_SUPPORT_EMAIL` unset and `VITE_SUPPORT_EMAIL_VERIFIED=false` until the owner confirms an actively monitored mailbox; then set the address and change the flag to `true`. Set `VITE_GOOGLE_AUTH_ENABLED=true` only after Google sign-in is configured and tested for every supported production domain. Do not put OpenAI, Stripe secret, webhook secret, or Supabase service-role credentials in frontend variables.
 
 ## Supabase Edge Function secrets (server only)
 
@@ -21,8 +22,8 @@ Required:
 OPENAI_API_KEY=REPLACE
 STRIPE_SECRET_KEY=sk_live_REPLACE
 STRIPE_WEBHOOK_SECRET=whsec_REPLACE
-APP_URL=https://mystorybookai.online
-ALLOWED_ORIGINS=https://mystorybookai.online
+APP_URL=https://www.immagined.com
+ALLOWED_ORIGINS=https://immagined.com,https://www.immagined.com,https://mystorybookai.online,https://www.mystorybookai.online
 STRIPE_LIVE_MODE=enabled
 ```
 
@@ -34,18 +35,18 @@ During Stripe test mode, keep `STRIPE_LIVE_MODE` unset and use `sk_test_...`, th
 
 ## Supabase Auth URLs
 
-- Site URL: `https://mystorybookai.online`
-- Exact production redirect routes: `https://mystorybookai.online/auth/callback` and `https://mystorybookai.online/reset-password`
+- Site URL: `https://www.immagined.com`
+- Add `/auth/callback` and `/reset-password` exact redirect URLs for `https://immagined.com`, `https://www.immagined.com`, `https://mystorybookai.online`, and `https://www.mystorybookai.online`.
 - Keep local redirects only for deliberate local development.
 - If Google sign-in is enabled, configure its provider credentials and the Supabase provider callback shown in the dashboard; test it on the production domain.
 
 ## Supabase email templates
 
-In Supabase Dashboard, review the confirmation, invitation, magic-link, email-change, and password-recovery templates before launch. Replace any old product name with **MyStorybook AI**, use the new name in subjects and sender display text, and confirm every generated link returns to `https://mystorybookai.online`. This repository does not modify hosted email templates automatically.
+In Supabase Dashboard, review the confirmation, invitation, magic-link, email-change, and password-recovery templates. Use **Immagined** as the platform sender/display brand and refer to **MyStorybook AI** only when the message concerns that studio. Confirm generated links return to `https://www.immagined.com`. This repository does not modify hosted email templates automatically.
 
 ## Frontend domain
 
-Connect `mystorybookai.online` to the production frontend project, make HTTPS mandatory, and configure `https://mystorybookai.online` as the canonical production deployment. The repository's `vercel.json` supplies the SPA fallback for direct route navigation.
+Keep `immagined.com`, `www.immagined.com`, `mystorybookai.online`, and `www.mystorybookai.online` connected to the same production frontend project with valid HTTPS. Use `https://www.immagined.com` as the canonical origin. Do not redirect or disconnect either legacy domain without separate approval. The repository's `vercel.json` supplies the SPA fallback for direct route navigation.
 
 ## Secret verification
 

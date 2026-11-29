@@ -1,11 +1,11 @@
 {
-  "name": "MyStorybook AI",
-  "short_name": "MyStorybook AI",
-  "description": "Personalized AI storybooks starring your child.",
+  "name": "Immagined — MyStorybook AI Studio",
+  "short_name": "Immagined",
+  "description": "Turn imagination into opportunity with creative book studios.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fdfbf7",
-  "theme_color": "#1c1917",
+  "background_color": "#fcfbff",
+  "theme_color": "#11152f",
   "icons": [
     {
       "src": "/favicon.svg",

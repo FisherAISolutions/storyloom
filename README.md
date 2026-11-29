@@ -1,6 +1,6 @@
-# MyStorybook AI
+# Immagined
 
-MyStorybook AI is a React application for creating personalized, illustrated children's stories. Its production domain is `https://mystorybookai.online`. The browser uses Supabase for authentication and app data; trusted AI work runs through a Supabase Edge Function backed by OpenAI.
+Immagined is the parent creative publishing platform. MyStorybook AI is its existing studio for creating personalized, illustrated children's stories. The canonical production domain is `https://www.immagined.com`; the legacy MyStorybook AI domains remain supported during transition. The browser uses Supabase for authentication and app data; trusted AI work runs through a Supabase Edge Function backed by OpenAI.
 
 ## Architecture
 
@@ -28,7 +28,8 @@ Copy `.env.example` to `.env.local` and provide the project's public browser val
 ```text
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=your-public-publishable-key
-VITE_SUPPORT_EMAIL=support@mystorybookai.online
+VITE_SUPPORT_EMAIL=
+VITE_SUPPORT_EMAIL_VERIFIED=false
 VITE_GOOGLE_AUTH_ENABLED=false
 ```
 
@@ -54,7 +55,7 @@ supabase db push
 Configure server-only secrets and deploy the AI function:
 
 ```bash
-supabase secrets set OPENAI_API_KEY=your-key ALLOWED_ORIGINS=https://mystorybookai.online
+supabase secrets set OPENAI_API_KEY=your-key ALLOWED_ORIGINS=https://immagined.com,https://www.immagined.com,https://mystorybookai.online,https://www.mystorybookai.online
 supabase functions deploy story-ai
 supabase functions deploy billing-checkout
 supabase functions deploy billing-portal

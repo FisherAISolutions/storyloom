@@ -3,7 +3,7 @@
 Do this only after the production frontend, Supabase Auth URLs, Edge Functions, and support/legal information are ready. Keep the existing test configuration intact until the live verification succeeds.
 
 - [ ] In Stripe Dashboard, switch to live mode.
-- [ ] Set Stripe business branding and customer-facing links to MyStorybook AI and `https://mystorybookai.online`; verify the support mailbox exists before publishing it.
+- [ ] Set Stripe business branding to **Immagined**, retain MyStorybook AI product names, and use `https://www.immagined.com`; verify the support mailbox exists before publishing it.
 - [ ] Create the live **Family** recurring monthly product and price using the owner-approved launch price.
 - [ ] Create the live **Creator** recurring monthly product and price using the owner-approved launch price.
 - [ ] Record both live `price_...` IDs and verify the currency, amount, and monthly interval.
@@ -13,7 +13,7 @@ Do this only after the production frontend, Supabase Auth URLs, Edge Functions, 
 - [ ] Subscribe only to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, and `customer.subscription.resumed`.
 - [ ] Reveal the live endpoint signing secret and store it only as Supabase `STRIPE_WEBHOOK_SECRET`.
 - [ ] Configure the live Customer Portal: allow subscription cancellation and the plan changes the business intends to support; set business branding and customer-facing policy links.
-- [ ] Set `APP_URL=https://mystorybookai.online`, `ALLOWED_ORIGINS=https://mystorybookai.online`, and `STRIPE_LIVE_MODE=enabled` as Supabase secrets.
+- [ ] Set `APP_URL=https://www.immagined.com`, include both Immagined and legacy domains in `ALLOWED_ORIGINS`, and set `STRIPE_LIVE_MODE=enabled` only during the separately approved live cutover.
 - [ ] Deploy `billing-checkout`, `billing-portal`, and `stripe-webhook` after the live secrets and reviewed Price-ID migration are ready.
 - [ ] Confirm the production frontend contains no test Price IDs or Stripe secrets. Confirm the two database mappings are live `price_...` IDs.
 - [ ] Use one controlled real customer account to buy Family with a real payment method.

@@ -32,8 +32,8 @@ end where product_key in ('starter','credits_small','credits_medium','credits_la
 
 - `STRIPE_SECRET_KEY=sk_test_...`
 - `STRIPE_WEBHOOK_SECRET=whsec_...`
-- `APP_URL=https://mystorybookai.online`
-- `ALLOWED_ORIGINS=https://mystorybookai.online,https://www.mystorybookai.online`
+- `APP_URL=https://www.immagined.com`
+- `ALLOWED_ORIGINS=https://immagined.com,https://www.immagined.com,https://mystorybookai.online,https://www.mystorybookai.online`
 - Keep `STRIPE_LIVE_MODE` unset until a separately approved live cutover.
 
 Required webhook events:

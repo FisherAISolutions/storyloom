@@ -29,7 +29,7 @@ test('Vercel serves the SPA entry point for direct route navigation', () => {
   assert.deepEqual(config.rewrites, [{ source: '/(.*)', destination: '/index.html' }]);
 });
 
-test('public launch surfaces use MyStorybook AI branding and production metadata', () => {
+test('public launch surfaces use Immagined platform branding and retain MyStorybook AI as the studio', () => {
   const publicSources = [
     'index.html',
     'src/components/Layout.jsx',
@@ -39,8 +39,14 @@ test('public launch surfaces use MyStorybook AI branding and production metadata
     'src/pages/Support.jsx',
     'src/pages/Terms.jsx',
   ].map(read).join('\n');
+  assert.match(publicSources, /Immagined/);
   assert.match(publicSources, /MyStorybook AI/);
   assert.doesNotMatch(publicSources, /Story Loom|Storyloom|story-loom/i);
-  assert.match(read('index.html'), /https:\/\/mystorybookai\.online\//);
+  assert.match(read('index.html'), /https:\/\/www\.immagined\.com\//);
+  assert.match(read('public/manifest.json'), /Immagined/);
+  assert.match(read('public/robots.txt'), /https:\/\/www\.immagined\.com\/sitemap\.xml/);
+  assert.match(read('public/sitemap.xml'), /https:\/\/www\.immagined\.com\/community/);
+  assert.match(read('src/pages/Support.jsx'), /VITE_SUPPORT_EMAIL_VERIFIED === 'true'/);
+  assert.doesNotMatch(read('src/components/Layout.jsx'), />Affiliates<|>Refer friends</);
   assert.match(read('package.json'), /"name": "mystorybook-ai"/);
 });
