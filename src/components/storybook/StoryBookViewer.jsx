@@ -5,9 +5,9 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { STORAGE_BUCKETS } from '@/services/storage';
 
-function PageArtwork({ path, alt }) {
+function PageArtwork({ path, alt, refreshKey = '' }) {
   const fallback = <div className="flex h-full items-center justify-center bg-gradient-to-br from-amber-50 to-stone-100"><BookOpen className="h-10 w-10 text-stone-300" /></div>;
-  return path ? <PrivateImage bucket={STORAGE_BUCKETS.STORY_IMAGES} path={path} alt={alt} fittingType="fill" className="h-full w-full" fallback={fallback} /> : fallback;
+  return path ? <PrivateImage bucket={STORAGE_BUCKETS.STORY_IMAGES} path={path} refreshKey={refreshKey} alt={alt} fittingType="fill" className="h-full w-full" fallback={fallback} /> : fallback;
 }
 
 function BookPage({ page, index, text, selected, side, onSelect, regenerating }) {
@@ -26,7 +26,7 @@ function BookPage({ page, index, text, selected, side, onSelect, regenerating })
         selected && 'storybook-page-selected'
       )}
     >
-      <PageArtwork path={page.image_path} alt={`Illustration for page ${index + 1}`} />
+      <PageArtwork path={page.image_path} refreshKey={page._imageRevision} alt={`Illustration for page ${index + 1}`} />
       <div className="storybook-page-text absolute inset-x-5 bottom-5 rounded-xl border border-white/70 bg-[#fffaf0]/95 px-4 py-3 font-display text-sm font-semibold leading-relaxed text-[#102a43] shadow-xl backdrop-blur-[4px] sm:inset-x-8 sm:bottom-7 sm:text-base lg:text-lg">
         {text}
       </div>
@@ -40,7 +40,7 @@ function Cover({ story }) {
   return (
     <div className="mx-auto aspect-[3/4] w-full max-w-md overflow-hidden rounded-r-3xl rounded-l-lg border-[10px] border-[#79512e] bg-[#fffdf3] shadow-[18px_24px_45px_-20px_rgba(48,30,17,0.75)]">
       <div className="relative h-full">
-        <PageArtwork path={story.cover_image_path} alt={`Cover of ${story.title}`} />
+        <PageArtwork path={story.cover_image_path} refreshKey={story._coverRevision} alt={`Cover of ${story.title}`} />
         <div className="absolute inset-x-6 top-8 rounded-2xl bg-[#fffaf0]/88 px-5 py-4 text-center shadow-xl backdrop-blur-sm">
           <p className="font-display text-2xl font-semibold text-[#12304b] sm:text-3xl">{story.title}</p>
         </div>

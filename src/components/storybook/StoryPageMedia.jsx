@@ -13,7 +13,7 @@ function StaticPageImage({ page, alt, className }) {
   const [loaded,setLoaded]=useState(false);const [failed,setFailed]=useState(false);
   useEffect(()=>{setLoaded(false);setFailed(false);},[page.image_url,page.image_path]);
   if(page.image_url)return <div className="relative h-full w-full">{!loaded&&!failed&&<MediaFallback/>}{failed?<MediaFallback failed/>:<img src={page.image_url} alt={alt} className={className} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)}/>}</div>;
-  if(page.image_path)return <PrivateImage bucket={STORAGE_BUCKETS.STORY_IMAGES} path={page.image_path} alt={alt} fittingType="fill" className={className} fallback={<MediaFallback/>}/>;
+  if(page.image_path)return <PrivateImage bucket={STORAGE_BUCKETS.STORY_IMAGES} path={page.image_path} refreshKey={page._imageRevision} alt={alt} fittingType="fill" className={className} fallback={<MediaFallback/>}/>;
   return <div className="reader-media-fallback"><BookOpen className="h-9 w-9"/><span>No illustration available</span></div>;
 }
 

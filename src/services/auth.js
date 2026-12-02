@@ -22,23 +22,38 @@ function authFailure(error, fallback = 'Authentication could not be completed.')
   return new ServiceError('AUTH_FAILED', fallback, { cause: error });
 }
 
-/** Resolve identity from Supabase Auth on every service operation. */
-export async function requireAuthenticatedUser() {
-  const supabase = getSupabaseClient();
-  const { data, error } = await supabase.auth.getUser();
+let authenticatedUserRequest = null;
 
-  if (error) {
-    if (error.status === 401 || error.status === 403) {
+/** Resolve identity from Supabase Auth on every service operation.
+ * Concurrent callers share one server verification request; the result is not
+ * retained after it settles, so later operations still revalidate identity.
+ */
+export async function requireAuthenticatedUser() {
+  if (authenticatedUserRequest) return authenticatedUserRequest;
+
+  authenticatedUserRequest = (async () => {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.auth.getUser();
+
+    if (error) {
+      if (error.status === 401 || error.status === 403) {
+        throw new ServiceError('AUTH_REQUIRED', 'Authentication is required.');
+      }
+      throw toServiceError(error, 'Authentication');
+    }
+
+    if (!data.user) {
       throw new ServiceError('AUTH_REQUIRED', 'Authentication is required.');
     }
-    throw toServiceError(error, 'Authentication');
-  }
 
-  if (!data.user) {
-    throw new ServiceError('AUTH_REQUIRED', 'Authentication is required.');
-  }
+    return data.user;
+  })();
 
-  return data.user;
+  try {
+    return await authenticatedUserRequest;
+  } finally {
+    authenticatedUserRequest = null;
+  }
 }
 
 export async function signInWithPassword(email, password) {

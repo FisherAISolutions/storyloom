@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import * as storiesService from '@/services/stories';
 import * as storyPagesService from '@/services/storyPages';
 import * as communityService from '@/services/community';
+import { invalidatePrivateImageUrl, STORAGE_BUCKETS } from '@/services/storage';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 export default function StoryEditor() {
@@ -144,13 +145,15 @@ export default function StoryEditor() {
     try {
       await storyPagesService.update(page.id, { illustration_instructions: illustrationDraft.trim() });
       const imagePath = await generatePageImage({ storyId: story.id, pageNumber: page.page_number });
-      const updated = { ...page, image_path: imagePath };
+      invalidatePrivateImageUrl(STORAGE_BUCKETS.STORY_IMAGES, imagePath);
+      const revision = Date.now();
+      const updated = { ...page, image_path: imagePath, _imageRevision: revision };
       const copy = [...pages];
       copy[current] = updated;
       setPages(copy);
       if (shouldSyncCoverForPage(current)) {
         await storiesService.update(story.id, { cover_image_path: imagePath });
-        setStory({ ...story, cover_image_path: imagePath });
+        setStory({ ...story, cover_image_path: imagePath, _coverRevision: revision });
       }
     } catch (repaintError) {
       setError(repaintError?.message || 'The page could not be repainted.');
@@ -213,7 +216,7 @@ export default function StoryEditor() {
         </div>
       </header>
 
-      {coverOpen && <CoverCreator story={story} onClose={() => setCoverOpen(false)} onSaved={(coverImagePath) => setStory({ ...story, cover_image_path: coverImagePath })} />}
+      {coverOpen && <CoverCreator story={story} onClose={() => setCoverOpen(false)} onSaved={(coverImagePath) => setStory({ ...story, cover_image_path: coverImagePath, _coverRevision: Date.now() })} />}
       {continueOpen && <ContinueStoryModal story={story} pages={pages} onClose={() => setContinueOpen(false)} onDone={onContinueDone} />}
 
       <StoryBookViewer story={story} pages={pages} current={current} coverActive={coverActive} isMobile={isMobile} direction={direction} displayTextFor={displayTextFor} regenerating={regenerating} onSelect={selectPage} onPrevious={previous} onNext={next} />

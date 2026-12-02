@@ -5,7 +5,7 @@ import StoryPageMedia from '@/components/storybook/StoryPageMedia';
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { getPageNarration, splitNarrationSentences } from '@/lib/storyMedia';
-import { getStoryImageUrl, STORAGE_BUCKETS } from '@/services/storage';
+import { getPrivateImageUrl, STORAGE_BUCKETS } from '@/services/storage';
 import { cn } from '@/lib/utils';
 
 function ReaderCover({ url, path, alt }) {
@@ -60,7 +60,7 @@ export default function InteractiveStorybookReader({ title, pages, coverUrl, cov
   useEffect(()=>{if(!readerKey||!pageCount)return;try{const saved=JSON.parse(localStorage.getItem(storageKey));if(Number.isInteger(saved?.page)&&saved.page>=0&&saved.page<pageCount){setCurrent(saved.page,false);setResumeMessage(`Resumed at page ${saved.page+1}.`);}}catch{/* Ignore unavailable or malformed local progress. */}},[pageCount,readerKey,setCurrent,storageKey]);
   useEffect(()=>{const query=window.matchMedia('(prefers-reduced-motion: reduce)');const update=()=>setReducedMotion(query.matches);update();query.addEventListener?.('change',update);return()=>query.removeEventListener?.('change',update);},[]);
   useEffect(()=>{if(!speechAvailable)return;const load=()=>{const next=window.speechSynthesis.getVoices();voicesRef.current=next;setVoices(next);const saved=voiceNameRef.current;const selected=next.find((voice)=>voice.name===saved)||next.find((voice)=>/natural|neural|premium|enhanced/i.test(voice.name))||next.find((voice)=>voice.default)||next[0];if(selected&&selected.name!==saved){voiceNameRef.current=selected.name;setVoiceName(selected.name);}};load();window.speechSynthesis.addEventListener?.('voiceschanged',load);return()=>window.speechSynthesis.removeEventListener?.('voiceschanged',load);},[speechAvailable]);
-  useEffect(()=>{if(current<0)return;let active=true;const nearby=[current-2,current-1,current,current+1,current+2,current+3].filter((index)=>pages[index]);(async()=>{for(const index of nearby){if(!active)return;const page=pages[index];try{const url=page.image_url||(page.image_path?await getStoryImageUrl(page.image_path):null);if(url){const image=new window.Image();image.decoding='async';image.src=url;}}catch{/* Preloading is opportunistic; visible media handles failures. */}}})();return()=>{active=false;};},[current,pages]);
+  useEffect(()=>{if(current<0)return;let active=true;const nearby=[current-2,current-1,current,current+1,current+2].filter((index)=>pages[index]);(async()=>{for(const index of nearby){if(!active)return;const page=pages[index];try{const url=page.image_url||(page.image_path?await getPrivateImageUrl(STORAGE_BUCKETS.STORY_IMAGES,page.image_path):null);if(url){const image=new window.Image();image.decoding='async';image.src=url;}}catch{/* Preloading is opportunistic; visible media handles failures. */}}})();return()=>{active=false;};},[current,pages]);
   useEffect(()=>{const changed=()=>setFullscreen(document.fullscreenElement===rootRef.current);document.addEventListener('fullscreenchange',changed);return()=>document.removeEventListener('fullscreenchange',changed);},[]);
   useEffect(()=>()=>{window.clearTimeout(openingTimer.current);window.clearTimeout(transitionTimer.current);window.clearTimeout(narrationTimer.current);pauseVisibleAnimation();cancelNarration();},[cancelNarration,pauseVisibleAnimation]);
 

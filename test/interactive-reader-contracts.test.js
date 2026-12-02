@@ -81,8 +81,8 @@ test('rapid navigation and narration cancellation are serialized',()=>{
 });
 
 test('nearby preloading stays within the already-authorized page collection',()=>{
-  assert.match(reader,/\[current-2,current-1,current,current\+1,current\+2,current\+3\]\.filter\(\(index\)=>pages\[index\]\)/);
-  assert.match(reader,/getStoryImageUrl\(page\.image_path\)/);
+  assert.match(reader,/\[current-2,current-1,current,current\+1,current\+2\]\.filter\(\(index\)=>pages\[index\]\)/);
+  assert.match(reader,/getPrivateImageUrl\(STORAGE_BUCKETS\.STORY_IMAGES,page\.image_path\)/);
   assert.doesNotMatch(reader,/animationUrl.*new window\.Image/s);
 });
 

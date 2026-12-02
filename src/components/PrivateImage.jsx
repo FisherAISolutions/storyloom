@@ -1,28 +1,41 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image } from '@/components/ui/image';
-import { getSignedUrl } from '@/services/storage';
+import { getPrivateImageUrl, renewPrivateImageUrl } from '@/services/storage';
 
-export default function PrivateImage({ bucket, path, fallback = null, onError = undefined, ...props }) {
+export default function PrivateImage({ bucket, path, refreshKey = '', fallback = null, onError = undefined, ...props }) {
   const [url, setUrl] = useState('');
   const [failed, setFailed] = useState(false);
+  const renewed = useRef(false);
 
   useEffect(() => {
     let active = true;
-    let refreshTimer;
     setUrl('');
     setFailed(false);
+    renewed.current = false;
     if (!path) return () => { active = false; };
-    const refresh = () => getSignedUrl(bucket, path)
+    getPrivateImageUrl(bucket, path)
       .then((signedUrl) => {
         if (!active) return;
         setUrl(signedUrl);
-        refreshTimer = setTimeout(refresh, 45_000);
       })
       .catch(() => { if (active) setFailed(true); });
-    refresh();
-    return () => { active = false; clearTimeout(refreshTimer); };
-  }, [bucket, path]);
+    return () => { active = false; };
+  }, [bucket, path, refreshKey]);
+
+  async function handleError(event) {
+    if (!renewed.current && path) {
+      renewed.current = true;
+      try {
+        setUrl(await renewPrivateImageUrl(bucket, path));
+        return;
+      } catch {
+        // Fall through to the normal unavailable-image state.
+      }
+    }
+    setFailed(true);
+    onError?.(event);
+  }
 
   if (!path || failed || !url) return fallback;
-  return <Image {...props} src={url} onError={(event) => { setFailed(true); onError?.(event); }} />;
+  return <Image {...props} src={url} onError={handleError} />;
 }

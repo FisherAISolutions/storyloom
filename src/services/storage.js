@@ -14,6 +14,8 @@ const ALLOWED_BUCKETS = new Set(Object.values(STORAGE_BUCKETS));
 const PRIVATE_SIGNED_URL_TTL_SECONDS = 60;
 const CACHE_SAFETY_WINDOW_MS = 10_000;
 const signedUrlCache = new Map();
+const signedUrlRequests = new Map();
+const displayUrlCache = new Map();
 const IMAGE_EXTENSIONS = Object.freeze({
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -60,6 +62,50 @@ function requireOwnedPath(path, userId) {
 /** Clear private URL state on logout or authenticated-user changes in Phase 4. */
 export function clearSignedUrlCache() {
   signedUrlCache.clear();
+  signedUrlRequests.clear();
+  displayUrlCache.clear();
+}
+
+function privateCacheKey(userId, bucket, path) {
+  return `${userId}:${bucket}:${path}`;
+}
+
+export function invalidatePrivateImageUrl(bucket, path) {
+  const safeBucket = requireBucket(bucket);
+  const safePath = requireId(path, 'Storage path').replace(/^\/+/, '');
+  const suffix = `:${safeBucket}:${safePath}`;
+  for (const key of signedUrlCache.keys()) if (key.endsWith(suffix)) signedUrlCache.delete(key);
+  for (const key of signedUrlRequests.keys()) if (key.endsWith(suffix)) signedUrlRequests.delete(key);
+  for (const key of displayUrlCache.keys()) if (key.endsWith(suffix)) displayUrlCache.delete(key);
+}
+
+async function createCachedSignedUrl(userId, bucket, path, expiresIn) {
+  const cacheKey = privateCacheKey(userId, bucket, path);
+  const cached = signedUrlCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+  const pending = signedUrlRequests.get(cacheKey);
+  if (pending) return pending;
+
+  const request = (async () => {
+    const { data, error } = await getSupabaseClient()
+      .storage
+      .from(bucket)
+      .createSignedUrl(path, expiresIn);
+
+    if (error || !data?.signedUrl) throw toServiceError(error, 'Signed URL creation', { storage: true });
+
+    signedUrlCache.set(cacheKey, {
+      url: data.signedUrl,
+      expiresAt: Date.now() + expiresIn * 1000 - CACHE_SAFETY_WINDOW_MS,
+    });
+    return data.signedUrl;
+  })();
+  signedUrlRequests.set(cacheKey, request);
+  try {
+    return await request;
+  } finally {
+    if (signedUrlRequests.get(cacheKey) === request) signedUrlRequests.delete(cacheKey);
+  }
 }
 
 export async function getSignedUrl(bucket, path, expiresIn = PRIVATE_SIGNED_URL_TTL_SECONDS) {
@@ -70,22 +116,29 @@ export async function getSignedUrl(bucket, path, expiresIn = PRIVATE_SIGNED_URL_
 
   const user = await requireAuthenticatedUser();
   const safePath = requireOwnedPath(path, user.id);
-  const cacheKey = `${user.id}:${safeBucket}:${safePath}`;
-  const cached = signedUrlCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.url;
+  return createCachedSignedUrl(user.id, safeBucket, safePath, expiresIn);
+}
 
-  const { data, error } = await getSupabaseClient()
-    .storage
-    .from(safeBucket)
-    .createSignedUrl(safePath, expiresIn);
+/**
+ * Return one stable URL for an image during the current authenticated browser
+ * session. A loaded image may keep using its URL after the bearer token expires;
+ * if the browser actually needs the object again, PrivateImage renews on error.
+ */
+export async function getPrivateImageUrl(bucket, path) {
+  const safeBucket = requireBucket(bucket);
+  const user = await requireAuthenticatedUser();
+  const safePath = requireOwnedPath(path, user.id);
+  const cacheKey = privateCacheKey(user.id, safeBucket, safePath);
+  const cached = displayUrlCache.get(cacheKey);
+  if (cached) return cached;
+  const url = await createCachedSignedUrl(user.id, safeBucket, safePath, PRIVATE_SIGNED_URL_TTL_SECONDS);
+  displayUrlCache.set(cacheKey, url);
+  return url;
+}
 
-  if (error || !data?.signedUrl) throw toServiceError(error, 'Signed URL creation', { storage: true });
-
-  signedUrlCache.set(cacheKey, {
-    url: data.signedUrl,
-    expiresAt: Date.now() + expiresIn * 1000 - CACHE_SAFETY_WINDOW_MS,
-  });
-  return data.signedUrl;
+export async function renewPrivateImageUrl(bucket, path) {
+  invalidatePrivateImageUrl(bucket, path);
+  return getPrivateImageUrl(bucket, path);
 }
 
 export async function download(bucket, path) {
@@ -109,7 +162,7 @@ export async function upload(bucket, path, file, options = {}) {
     upsert: options.upsert === true,
   });
   if (error) throw toServiceError(error, 'File upload', { storage: true });
-  signedUrlCache.delete(`${user.id}:${safeBucket}:${safePath}`);
+  invalidatePrivateImageUrl(safeBucket, safePath);
   return data.path;
 }
 
@@ -119,7 +172,7 @@ export async function remove(bucket, path) {
   const safePath = requireOwnedPath(path, user.id);
   const { data, error } = await getSupabaseClient().storage.from(safeBucket).remove([safePath]);
   if (error) throw toServiceError(error, 'File removal', { storage: true });
-  signedUrlCache.delete(`${user.id}:${safeBucket}:${safePath}`);
+  invalidatePrivateImageUrl(safeBucket, safePath);
   return data;
 }
 

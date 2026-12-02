@@ -6,7 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Loader2, Wand2, Save, X } from 'lucide-react';
 import PrivateImage from '@/components/PrivateImage';
 import * as storiesService from '@/services/stories';
-import { STORAGE_BUCKETS } from '@/services/storage';
+import { invalidatePrivateImageUrl, STORAGE_BUCKETS } from '@/services/storage';
 
 export default function CoverCreator({ story, onClose, onSaved }) {
   const [prompt, setPrompt] = useState('');
@@ -14,6 +14,7 @@ export default function CoverCreator({ story, onClose, onSaved }) {
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [imageRevision, setImageRevision] = useState(0);
 
   useEffect(() => {
     setPrompt(
@@ -27,7 +28,9 @@ export default function CoverCreator({ story, onClose, onSaved }) {
     setError('');
     try {
       const result = await generateCover(story.id, prompt);
+      invalidatePrivateImageUrl(STORAGE_BUCKETS.STORY_IMAGES, result.cover_image_path);
       setImagePath(result.cover_image_path);
+      setImageRevision(Date.now());
     } catch (e) { setError(e?.message || 'The cover could not be painted.'); }
     setGenerating(false);
   }
@@ -65,7 +68,7 @@ export default function CoverCreator({ story, onClose, onSaved }) {
           <div className="flex flex-col">
             <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-stone-200 bg-stone-50">
               {imagePath ? (
-                <PrivateImage bucket={STORAGE_BUCKETS.STORY_IMAGES} path={imagePath} alt="cover" fittingType="fill" className="h-full w-full" />
+                <PrivateImage bucket={STORAGE_BUCKETS.STORY_IMAGES} path={imagePath} refreshKey={imageRevision} alt="cover" fittingType="fill" className="h-full w-full" />
               ) : story.cover_image_path ? (
                 <PrivateImage bucket={STORAGE_BUCKETS.STORY_IMAGES} path={story.cover_image_path} alt="cover" fittingType="fill" className="h-full w-full" />
               ) : (
