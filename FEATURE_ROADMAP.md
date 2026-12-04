@@ -160,9 +160,9 @@ Legend: `[x]` means implemented and verified at the appropriate recorded level. 
 - [ ] Accessibility.
 - [ ] Marketplace content moderation.
 - [ ] Production deployment checks — Admin and multi-provider releases passed deployment, route, authorization, and safe-default smoke checks; repeat for every release.
-- [ ] Backup and recovery planning — This additive release used an explicit no-backup waiver; verified recovery tooling remains required for future higher-risk migrations.
+- [ ] Backup and recovery planning — A current custom-format production logical backup and restore catalog were verified before migration `20261203000000`; an isolated full restore rehearsal and recurring backup policy remain.
 - [ ] End-to-end purchase testing — Non-payment entitlement and preview boundaries pass in staging; isolated Stripe sandbox credentials, webhook endpoint, and test-mode Checkout are still required.
-- [ ] Launch readiness — Standard platform, egress correction, and accurate AI pricing estimator are deployed. Final docs push and Owner live Stripe/legal/support actions remain. Commercial programs, referral scheduling, Living Storybooks, and print remain off.
+- [ ] Launch readiness — Standard platform, egress correction, accurate AI pricing estimator, and launch runbooks are deployed. Owner live Stripe/legal/support actions remain. Commercial programs, referral scheduling, Living Storybooks, and print remain off.
 
 ## L. Premium Living Storybooks
 
