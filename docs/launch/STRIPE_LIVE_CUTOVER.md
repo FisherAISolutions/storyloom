@@ -44,6 +44,12 @@ Configure live Customer Portal cancellation/plan-change policy and return URL `h
 7. Test one Family subscription first. Entitlement must arise only from a signed webhook. Verify Portal, renewal state, login persistence, cancellation scheduling, and permanent credits.
 8. Test one pack, then marketplace only after its separate commercial gates pass. Keep payouts/referral scheduling off.
 
+### Owner preflight command
+
+Copy `docs/billing/STRIPE_LIVE_PRICE_MAPPING.template.json` to a secure location outside Git and fill in the six live Price IDs. Authenticate Stripe CLI to the intended live account and Supabase CLI to the organization, then run `scripts/stripe/live-cutover-preflight.ps1`. The script verifies the exact Stripe account, production Supabase project visibility, Price ownership/live mode/amount/type, and writes reviewable forward SQL. With `-ConfigureSecrets`, it uses hidden prompts and a short-lived local temp file that is deleted in `finally`. It never enables a commercial flag, deploys code, applies SQL, or initiates a payment.
+
+Do not run `-ConfigureSecrets` until the generated SQL, backup, webhook endpoints, rollback credentials, and deployment commit have all been reviewed.
+
 ## Rollback
 
 Turn live/commercial gates off first. Disable suspect webhook destinations, restore saved sandbox secrets, apply a reviewed forward mapping correction, and redeploy the preceding functions/frontend. Preserve users, content, credits, ledgers, and idempotency rows. Never destructively roll back financial schema.

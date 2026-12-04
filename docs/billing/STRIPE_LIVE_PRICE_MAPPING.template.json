@@ -1,0 +1,11 @@
+{
+  "account_id": "acct_REPLACE_WITH_VERIFIED_LIVE_ACCOUNT",
+  "prices": {
+    "starter": "price_REPLACE_LIVE_STARTER",
+    "family": "price_REPLACE_LIVE_FAMILY",
+    "creator": "price_REPLACE_LIVE_CREATOR",
+    "credits_small": "price_REPLACE_LIVE_CREDITS_SMALL",
+    "credits_medium": "price_REPLACE_LIVE_CREDITS_MEDIUM",
+    "credits_large": "price_REPLACE_LIVE_CREDITS_LARGE"
+  }
+}
