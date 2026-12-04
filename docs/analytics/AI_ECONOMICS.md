@@ -1,126 +1,57 @@
 # AI Economics and Usage Analytics
 
-## Purpose and status
+## Status and authority
 
-MyStorybook AI records privacy-conscious provider usage so provisional Stripe test prices and quotas can eventually be calibrated from evidence. The dashboard at `/admin/ai-economics` is read-only and admin-only. Stripe remains **TEST MODE**, plan limits remain **PROVISIONAL**, and every displayed provider cost is labeled **ESTIMATED**.
+The admin-only `/admin/ai-economics` dashboard reports privacy-conscious operational estimates. `ai_usage` and `entitlement_usage` are server-written; no prompts, story text, child photos, provider bodies, or media URLs are stored. Costs are **ESTIMATED**, never provider-confirmed billed amounts. Missing usage or pricing remains visibly unpriced rather than becoming zero.
 
-Provider price fields ship as `NULL`. This is deliberate: Phase 11 does not invent OpenAI prices. Until reviewed prices are entered, request counts, token counts, image counts, reliability, classifications, and sample sizes remain useful while dollar totals display “Not configured.”
+Current production defaults are `gpt-5.6-sol` for text and vision and `gpt-image-2` at `1024x1024`, `medium`, PNG for images and edits.
 
-## Trusted data sources
+## Effective-dated official pricing
 
-- `ai_usage`: one backend-written event per AI request, including user, operation, story/resource identifiers where applicable, model, success, provider token/image usage when returned, timestamp, generation classification, page count, failure stage, and request correlation ID.
-- `entitlement_usage`: server-authoritative reservation, unit amount, quota bucket, plan, and consumed/released status.
-- `story_generation_segments`: server-written continuation page ranges used to distinguish continuation illustrations from initial page illustrations. Browser clients cannot write provenance.
-- `ai_provider_pricing`: versioned server-only model price configuration.
-- `billing_plans`, `subscriptions`, and `stripe_customers`: authoritative test-plan and subscription context. Browser metadata and Checkout redirects are never analytics authority.
-- `profiles.role`: the sole admin authorization source.
+Verified from official OpenAI documentation on December 3, 2026:
 
-No analytics record stores full prompts, story/page text, child photos, provider response bodies, or generated media URLs.
+- `gpt-5.6-sol`: $5.00/M non-cached input tokens, $0.50/M cached input tokens, and $30.00/M output tokens, effective December 1, 2026.
+- `gpt-image-2`: $2.50/M text input, $0.625/M cached text input, $4.00/M image input, $1.00/M cached image input, and $15.00/M image output tokens. The deployed direct Images API receives no cached-input discount.
 
-## Correlation and classification
+Sources: [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol), and [image generation](https://developers.openai.com/api/docs/guides/image-generation).
 
-The Edge Function generates a UUID before entitlement reservation. The same ID becomes `entitlement_usage.request_id` and `ai_usage.request_id`; `ai_usage.reservation_id` additionally references the exact reservation. Initial story text is linked to the newly created owned story through `link_story_ai_usage`, which verifies both the authenticated story owner and a successful, unlinked `generate-story` event.
+The forward migration stores those rates server-side with effective dates. Future changes require a new row, not rewritten history. Rates and secrets never belong in React.
 
-Image generation kinds are separate:
-
-- `character_portrait`
-- `initial_page_illustration`
-- `continuation_illustration`
-- `repaint`
-- `custom_cover`
-
-Character analysis, initial story, continuation text, continuation suggestion, and translation also have distinct kinds. Failed events are categorized as validation, entitlement, provider, storage/database, or unknown. Entitlement denials are not successful provider spend.
-
-## Provider pricing configuration
-
-`ai_provider_pricing` is server-only and effective-dated. Current model identifiers are seeded without rates:
-
-- `gpt-5.6-sol`
-- `gpt-image-2`, `1024x1024`, `medium`
-
-After independently reviewing current official OpenAI pricing, update the applicable row through a trusted SQL/admin workflow. Do not expose an editable browser form and do not put rates in React.
-
-```sql
-update public.ai_provider_pricing
-set input_usd_per_million = REVIEWED_INPUT_RATE,
-    output_usd_per_million = REVIEWED_OUTPUT_RATE,
-    config_version = 'reviewed-YYYY-MM-DD',
-    updated_at = now()
-where model = 'gpt-5.6-sol'
-  and image_size is null;
-
-update public.ai_provider_pricing
-set image_usd_per_unit = REVIEWED_IMAGE_RATE,
-    config_version = 'reviewed-YYYY-MM-DD',
-    updated_at = now()
-where model = 'gpt-image-2'
-  and image_size = '1024x1024'
-  and image_quality = 'medium';
-```
-
-For a future price change, insert a new row with a new `effective_from` and version rather than rewriting historical pricing. Never paste secret keys into this table.
-
-## Estimated cost calculation
-
-For the effective model-price row at the event timestamp:
+## Cost calculation
 
 ```text
-estimated cost =
-  input_tokens / 1,000,000 × configured input rate
-  + output_tokens / 1,000,000 × configured output rate
-  + image_count × configured image-unit rate
+text estimate = non-cached input × input rate
+              + cached input × cached rate
+              + output × output rate
+
+image estimate = text input × text-input rate
+               + image input × image-input rate
+               + image output × image-output rate
 ```
 
-The estimate is `NULL` when a required rate or measurable provider quantity is unavailable. Provider token/image usage is recorded only when OpenAI returns it; missing counts are never fabricated. Vision input is represented by provider-reported input tokens when available. These figures are operational estimates, not invoices or accounting truth.
+Provider-reported `input_text_tokens`, `input_image_tokens`, `cached_input_tokens`, and `image_output_tokens` are used when applicable. If a required field/rate is absent, or cached image usage is ambiguous, the estimate is `NULL`. Historical rows are not fabricated. Reconcile estimates to OpenAI billing exports before treating them as financial records.
 
-## Book, continuation, and character metrics
+## Entitlement and reliability boundaries
 
-**Initial book cost** combines a successful linked `initial_story` event with successful `initial_page_illustration` events for that story. It excludes later repaints, covers, translations, and continuations. Results are grouped into 6, 10, 15, 24, and 30 pages with sample counts.
+Every paid AI operation reserves server-authoritative entitlement before provider work: character analysis/portrait, story generation/continuation/suggestion/translation, page illustration/repaint, and cover generation. Monthly allowance is consumed before FIFO permanent purchased credits. Database locking and idempotent request IDs prevent concurrent overspend. Pre-provider failures release the reservation; successful provider work is durably marked before storage/database finalization so reconciliation cannot silently generate twice or refund a completed provider call.
 
-**Lifetime story cost** can be derived from all events sharing `story_id`, but it is intentionally not mixed into initial-book averages. A later drill-down may expose this aggregate without story content.
+Free accounts have zero included generation units unless an audited complimentary/tester allowance or purchased Starter grant exists. Staff testing is separately cost-capped and audited. Browser state cannot grant credits.
 
-Continuation text is grouped into 3, 5, and 10 pages. Successful continuation illustrations are joined through the server-recorded parent request. Retries of an already illustrated page are classified as repaints rather than new continuation illustrations.
+## Launch profitability guardrail
 
-Character analysis and portrait costs remain separate. `resource_id` allows a combined initial-character view without storing names or photos.
+| Offer | Price | Story units | Image units | Directional image cost* | AI-only headroom before text/fees |
+|---|---:|---:|---:|---:|---:|
+| Starter | $2.99 once | 1 | 10 | $0.63 | $2.36 |
+| Family | $12.99/mo | 10 | 100 | $6.28 | $6.71 |
+| Creator | $24.99/mo | 25 | 250 | $15.69 | $9.30 |
+| Small pack | $4.99 | 3 | 30 | $1.88 | $3.11 |
+| Medium pack | $9.99 | 6 | 75 | $4.71 | $5.28 |
+| Large pack | $19.99 | 12 | 160 | $10.04 | $9.95 |
 
-Translation, repaint, and cover operations remain separate because their repetition patterns and economics differ materially.
+\*Directional scenario only: the owner's earlier observation of about $1.13 for roughly 18 images plus text/character work, allocated as $0.06275 per image. It is not isolated image cost or provider-confirmed billing.
 
-## Plan economics
+Exact realistic and maximum cost remains unavailable until representative modality-token samples exist for each operation. Text, reference-image inputs, retries, Stripe fees, hosting, tax, refunds, and support reduce the displayed headroom. Creator and Large therefore retain concentration risk; do not change prices from this scenario alone.
 
-The report shows current provisional plan price and quota configuration, observed users and estimated provider usage, active Stripe test subscriptions, and:
+## Dashboard interpretation
 
-- estimated average AI cost per observed user;
-- estimated maximum AI cost under quota using observed cost per story/image entitlement unit;
-- test-mode monthly subscription revenue;
-- **AI GROSS MARGIN ESTIMATE** dollars and percentage.
-
-The margin estimate is not net profit. It excludes Stripe processing fees, hosting, taxes, support, refunds, chargebacks, and every other business expense. When pricing or samples are missing, capacity and margin estimates remain unavailable rather than defaulting to zero-cost AI.
-
-## Authorization and privacy
-
-`get_admin_ai_economics` checks `auth.uid()` against `profiles.role = 'admin'` inside a `SECURITY DEFINER` function with an empty `search_path`. Execute is granted explicitly to authenticated users so the function can return a stable `ADMIN_REQUIRED` denial; normal users still cannot read any source table/view. Frontend route hiding is secondary UX only.
-
-The per-user table includes UUID/email and aggregate request/cost totals only. It exposes no child or story content. Normal Billing continues to show quota use/reset dates and never provider dollars.
-
-## Time ranges, samples, and retention
-
-Supported filters are current month, last 7 days, last 30 days, and all time. Empty groups retain their expected page/continuation rows with zero samples. One-observation averages always display their sample count.
-
-Retain `ai_usage`, entitlement correlation, and pricing history for at least 24 months while plan economics are being calibrated. Review retention annually against privacy policy and operational needs. Do not automatically delete historical samples in Phase 11. If deletion is later required, preserve anonymized aggregate statistics and price-version provenance.
-
-## Calibration gate
-
-### Deployment baseline (August 9, 2026)
-
-The first deployed all-time admin snapshot contained 59 historical `ai_usage` rows: 56 successes, 3 failures, and 46 successful image generations. All 56 successes are currently unpriced because reviewed provider rates are intentionally absent. Historical rows predate Phase 11 classification/correlation, so initial-book, continuation, and image-kind sample groups correctly begin at zero; the raw request/image totals remain visible. New requests populate the richer fields prospectively rather than fabricating a backfill.
-
-Do not change plan prices or quotas until:
-
-1. reviewed provider prices are configured with effective dates;
-2. each initial story length has a meaningful number of completed samples;
-3. continuation, portrait, repaint, cover, and translation samples cover normal retry/failure behavior;
-4. at least several billing periods show per-plan usage distribution, not only averages;
-5. provider estimates are reconciled against actual OpenAI billing exports;
-6. Stripe fees and non-AI operating costs are modeled separately.
-
-The current dashboard is ready to gather this evidence. Current data is not yet sufficient to finalize commercial pricing.
+Initial-book metrics combine initial text with only initial page illustrations. Continuations, portraits, repaints, covers, and translations remain separate. Plan margin is labeled **AI GROSS MARGIN ESTIMATE** and excludes every non-AI expense. Sample counts and unpriced-success counts must remain visible. Access is enforced by the authoritative admin profile role in a locked `SECURITY DEFINER` function; normal clients cannot read pricing or raw usage tables.

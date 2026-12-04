@@ -1,4 +1,4 @@
-# MyStorybook AI production launch checklist
+# Immagined standard-platform launch checklist
 
 ## Automated / verified
 
@@ -16,7 +16,7 @@
 
 ## Owner action required
 
-- [ ] Choose and connect the final HTTPS production domain.
+- [x] Connect `https://www.immagined.com` while preserving legacy domains during transition.
 - [ ] Set frontend `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_SUPPORT_EMAIL` as documented in `PRODUCTION_ENVIRONMENT.md`.
 - [ ] Replace the Support-page placeholder by supplying a monitored support email.
 - [ ] Have the Privacy Policy and Terms reviewed for the owner's legal entity, location, target markets, refund rules, governing law, and children's-privacy obligations. Add the verified business identity where required.
@@ -26,9 +26,10 @@
 - [ ] Set production `OPENAI_API_KEY`, `APP_URL`, and `ALLOWED_ORIGINS`; preserve the tested OpenAI model defaults.
 - [ ] Deploy `story-ai`, `billing-checkout`, `billing-portal`, and `stripe-webhook` from the reviewed repository state.
 - [ ] Run `supabase migration list` and `supabase db push --dry-run`; confirm all eight existing migrations, including the MyStorybook AI plan-label migration, match and no push is pending. Never paste or rerun old migrations manually.
-- [ ] Configure reviewed provider rates in `ai_provider_pricing` when available; until then, treat cost/margin analytics as unpriced.
+- [x] Applied and verified forward AI pricing migration `20261203000000` after a current logical backup; incomplete usage stays unpriced.
 - [ ] Review `PRICING_RECOMMENDATION.md` and approve final prices and quotas. The repository's Stripe prices must not be changed without this approval.
-- [ ] Complete every step in `STRIPE_LIVE_CUTOVER.md`.
+- [ ] Complete every step in `STRIPE_LIVE_CUTOVER.md`; live activation remains separately Owner-approved.
+- [ ] Use `OWNER_OPERATIONS.md` for monitoring and emergency commercial shutdown.
 
 ## Final live verification
 

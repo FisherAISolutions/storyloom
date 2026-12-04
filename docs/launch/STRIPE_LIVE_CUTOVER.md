@@ -1,27 +1,49 @@
-# Stripe live-mode cutover
+# Stripe live-mode cutover — Owner runbook
 
-Do this only after the production frontend, Supabase Auth URLs, Edge Functions, and support/legal information are ready. Keep the existing test configuration intact until the live verification succeeds.
+Status: **prepared, not authorized or executed**. Intended account: FisherCreations `acct_1S5NhuHEiMUagmiv`. The Owner must confirm its legal identity, live access, Connect eligibility, tax decision, and bank/payout setup. Keep sandbox `acct_1S5NiGH8FszCF9JP` isolated until every preflight passes.
 
-- [ ] In Stripe Dashboard, switch to live mode.
-- [ ] Set Stripe business branding to **Immagined**, retain MyStorybook AI product names, and use `https://www.immagined.com`; verify the support mailbox exists before publishing it.
-- [ ] Create the live **Family** recurring monthly product and price using the owner-approved launch price.
-- [ ] Create the live **Creator** recurring monthly product and price using the owner-approved launch price.
-- [ ] Record both live `price_...` IDs and verify the currency, amount, and monthly interval.
-- [ ] Update the server-side `billing_plans.stripe_price_id` mappings for Starter (`free`), `family`, and `creator` through a reviewed new forward migration. Do not expose Price IDs to the browser and do not edit an applied migration.
-- [ ] Obtain a restricted production Stripe secret key if its permissions cover Customers, Checkout Sessions, Billing Portal Sessions, Subscriptions, Products, and Prices; otherwise use the live secret key. Store it only as the Supabase `STRIPE_SECRET_KEY` secret.
-- [ ] In Stripe live mode, create the webhook endpoint `https://PROJECT_REF.supabase.co/functions/v1/stripe-webhook`.
-- [ ] Subscribe only to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, and `customer.subscription.resumed`.
-- [ ] Reveal the live endpoint signing secret and store it only as Supabase `STRIPE_WEBHOOK_SECRET`.
-- [ ] Configure the live Customer Portal: allow subscription cancellation and the plan changes the business intends to support; set business branding and customer-facing policy links.
-- [ ] Set `APP_URL=https://www.immagined.com`, include both Immagined and legacy domains in `ALLOWED_ORIGINS`, and set `STRIPE_LIVE_MODE=enabled` only during the separately approved live cutover.
-- [ ] Deploy `billing-checkout`, `billing-portal`, and `stripe-webhook` after the live secrets and reviewed Price-ID migration are ready.
-- [ ] Confirm the production frontend contains no test Price IDs or Stripe secrets. Confirm the two database mappings are live `price_...` IDs.
-- [ ] Use one controlled real customer account to buy Family with a real payment method.
-- [ ] In Stripe, confirm Checkout completed and required webhook events received HTTP 2xx responses.
-- [ ] In MyStorybook AI Billing, confirm Family becomes active only after subscription webhook synchronization and the correct period/allowances appear.
-- [ ] Open Customer Portal from Billing and confirm it returns to the production `/billing` route.
-- [ ] If practical, schedule cancellation at period end. Confirm the app shows that state and retains paid entitlement until the period ends. Undo the scheduled cancellation if this is the retained launch account.
-- [ ] Log out and back in; confirm paid entitlement persists from server state.
-- [ ] Confirm no test-mode Customer, Subscription, Product, Price, key, or webhook secret is used by production.
+## Six live prices
 
-Checkout redirect success is never proof of entitlement. The acceptance criterion is a valid Stripe subscription event synchronized by the signed webhook and reflected by `get_billing_summary()`.
+Create and verify these live entries, then record IDs for one reviewed forward mapping migration:
+
+| Key | Price | Type | Placeholder |
+|---|---:|---|---|
+| starter | $2.99 | one-time | `price_LIVE_STARTER` |
+| family | $12.99 | monthly | `price_LIVE_FAMILY` |
+| creator | $24.99 | monthly | `price_LIVE_CREATOR` |
+| credits_small | $4.99 | one-time | `price_LIVE_CREDITS_SMALL` |
+| credits_medium | $9.99 | one-time | `price_LIVE_CREDITS_MEDIUM` |
+| credits_large | $19.99 | one-time | `price_LIVE_CREDITS_LARGE` |
+
+Preserve entitlement metadata, currency, amount, interval, descriptions, images, and tax behavior. Never mix sandbox customers, subscriptions, payment records, Products, or Prices with live mode.
+
+## Three live webhook destinations
+
+All destinations use `https://lhpegfrbevtoppdlgrfa.supabase.co/functions/v1/stripe-webhook`.
+
+1. **Immagined - Platform Billing** — Your account, Snapshot: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`, `radar.early_fraud_warning.created`, `transfer.created`, `transfer.reversed`.
+2. **Immagined - Connected Accounts** — Connected accounts, Snapshot: `account.updated`.
+3. **Immagined - Accounts v2** — Your account, Thin, Unversioned: `v2.core.account.created`, `v2.core.account.updated`, `v2.core.account.closed`, `v2.core.account[requirements].updated`, `v2.core.account[configuration.recipient].updated`, `v2.core.account[configuration.recipient].capability_status_updated`.
+
+Stripe may include `transfer.canceled`; the current handler safely ignores unknown event types after idempotent receipt claiming.
+
+## Secrets, Portal, and branding
+
+Set only through secure Supabase secret entry: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, and `STRIPE_THIN_WEBHOOK_SECRET`. Keep encrypted rollback copies outside Git. Preserve `APP_URL=https://www.immagined.com` and reviewed `ALLOWED_ORIGINS`; keep the live-mode gate disabled until activation.
+
+Configure live Customer Portal cancellation/plan-change policy and return URL `https://www.immagined.com/billing`. Set website, support, Privacy, and Terms links. Publish `support@immagined.com` only after the Owner confirms it is monitored.
+
+## Guarded activation
+
+1. Verify a current logical backup, deployed commit/function versions, migration history, sandbox mappings, and all commercial flags off.
+2. Owner confirms live business identity, Connect eligibility, policies, tax/bank responsibilities, legal review, and support mailbox.
+3. Create/verify the live catalog and three webhook destinations.
+4. Apply the reviewed six-price mapping migration transactionally while flags remain off.
+5. Replace four Stripe secrets and deploy `billing-checkout`, `credit-checkout`, `billing-portal`, `marketplace-checkout`, `seller-connect`, `stripe-webhook`, and affected payout functions from one verified commit.
+6. Enable live mode only after account ID, price ownership, signatures, authentication, and HTTPS returns pass.
+7. Test one Family subscription first. Entitlement must arise only from a signed webhook. Verify Portal, renewal state, login persistence, cancellation scheduling, and permanent credits.
+8. Test one pack, then marketplace only after its separate commercial gates pass. Keep payouts/referral scheduling off.
+
+## Rollback
+
+Turn live/commercial gates off first. Disable suspect webhook destinations, restore saved sandbox secrets, apply a reviewed forward mapping correction, and redeploy the preceding functions/frontend. Preserve users, content, credits, ledgers, and idempotency rows. Never destructively roll back financial schema.

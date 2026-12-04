@@ -200,3 +200,13 @@ Merge the verified release to `main`, confirm Vercel is Ready, then run controll
 - Set prospective marketplace economics to an Owner-configurable 80% author share after processing fees and excluding tax; historical earnings remain unchanged and payouts remain disabled.
 - Updated pricing, billing balances, Admin economics, and Stripe/entitlement documentation. Physical checkout remains disabled and marked Coming Soon.
 - Production migrations, functions, Stripe configuration, and frontend deployment remain unperformed pending explicit release approval.
+
+## Milestone: final launch completion (December 3, 2026)
+
+- Verified production is current through migration `20261203000000_ai_usage_pricing_accuracy.sql`.
+- Added accurate effective-dated `gpt-5.6-sol` cached/non-cached token rates and `gpt-image-2` text-input, image-input, and image-output token rates. The estimator remains fail-closed when usage or pricing is incomplete.
+- Focused billing, entitlement, marketplace, affiliate, referral, security, premium-disabled, and egress regression validation passed (110 tests). No paid API, payment, transfer, payout, feature activation, or customer-data mutation occurred.
+- Updated AI Economics, live Stripe cutover, production checklist, and Owner operations documentation. Live Stripe and commercial programs remain disabled.
+- Created and catalog-verified a current production custom-format logical backup at `C:\storyloom-backups\final-launch-2026-12-03\storyloom-final-launch.dump` (774,227 bytes), with a separate restore catalog. The migration initially hit a view-column ordering error, rolled back transactionally, was corrected, then applied successfully. Production database lint is clean.
+
+Next: push the verified commit and confirm Vercel. No Edge Function redeployment is required for this pricing-only correction. Owner-only live Stripe, legal/support, and commercial activation actions remain separate.
