@@ -33,7 +33,7 @@ if (-not (Get-Command stripe -ErrorAction SilentlyContinue)) { throw 'Stripe CLI
 if (-not (Get-Command npx -ErrorAction SilentlyContinue)) { throw 'npx is not installed or not on PATH.' }
 if (-not (Test-Path -LiteralPath $PriceMappingPath)) { throw "Mapping file not found: $PriceMappingPath" }
 
-$account = Invoke-JsonCommand stripe @('get', '/v1/account')
+$account = Invoke-JsonCommand stripe @('get', '/v1/account', '--live')
 if ($account.id -ne $ExpectedAccountId) {
   throw "Stripe account mismatch. Expected $ExpectedAccountId but CLI is authenticated to $($account.id)."
 }
@@ -58,7 +58,7 @@ $validated = @{}
 foreach ($key in $expected.Keys) {
   $priceId = [string]$mapping.prices.$key
   if ($priceId -notmatch '^price_') { throw "Missing live Price ID for '$key'." }
-  $price = Invoke-JsonCommand stripe @('get', "/v1/prices/$priceId")
+  $price = Invoke-JsonCommand stripe @('get', "/v1/prices/$priceId", '--live')
   if (-not $price.livemode) { throw "Price '$key' ($priceId) is not live mode." }
   if (-not $price.active) { throw "Price '$key' ($priceId) is inactive." }
   if ($price.currency -ne 'usd' -or $price.unit_amount -ne $expected[$key].amount) {
