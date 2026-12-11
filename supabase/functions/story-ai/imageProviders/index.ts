@@ -9,6 +9,32 @@ const defaults = [
   { provider: 'cloudflare', model: '@cf/black-forest-labs/flux-2-klein-4b', enabled: false, priority: 10, allowPaidFallback: false },
 ];
 
+function imageUsage(usage: any) {
+  const input = usage?.input_tokens_details || {};
+  const output = usage?.output_tokens_details || {};
+  return {
+    inputTokens: usage?.input_tokens ?? null,
+    outputTokens: usage?.output_tokens ?? null,
+    textTokens: input?.text_tokens ?? null,
+    imageTokens: input?.image_tokens ?? null,
+    cachedTokens: input?.cached_tokens ?? input?.image_tokens_details?.cached_tokens ?? null,
+    outputImageTokens: output?.image_tokens ?? usage?.output_tokens ?? null,
+  };
+}
+
+async function standardApiEstimate(service: SupabaseClient, model: string, usage: any) {
+  const tokens = imageUsage(usage);
+  const { data, error } = await service.rpc('estimate_ai_usage_cost_detailed', {
+    p_model: model, p_created_at: new Date().toISOString(),
+    p_input_tokens: tokens.inputTokens, p_output_tokens: tokens.outputTokens,
+    p_input_text_tokens: tokens.textTokens, p_input_image_tokens: tokens.imageTokens,
+    p_cached_input_tokens: tokens.cachedTokens, p_image_output_tokens: tokens.outputImageTokens,
+    p_image_count: 1, p_image_size: '1024x1024', p_image_quality: 'medium',
+  });
+  if (error || data == null || !Number.isFinite(Number(data))) return null;
+  return Number(data);
+}
+
 async function configuration(service: SupabaseClient) {
   const { data, error } = await service.from('image_provider_settings').select('*').order('priority');
   if (error || !data?.length) return { mode: 'openai_only', allowPaidFallback: false, providers: defaults };
@@ -43,14 +69,16 @@ export async function generateConfiguredImage(input: { service: SupabaseClient; 
       const result = candidate.provider === 'openai'
         ? await generateOpenAiImage(input.prompt, input.references?.[0])
         : await generateCloudflareImage({ prompt: input.prompt, model: candidate.model, references: input.references });
-      const estimatedCostUsd = result.estimatedCostUsd ?? candidate.definition.estimatedCostUsd;
+      const estimatedCostUsd = candidate.provider === 'openai'
+        ? await standardApiEstimate(input.service, result.model, result.usage)
+        : result.estimatedCostUsd ?? candidate.definition.estimatedCostUsd;
       const estimatedNeurons = result.estimatedNeurons ?? candidate.definition.estimatedNeurons;
       await input.service.rpc('record_image_provider_event', { p_request_id: input.requestId, p_provider_key: candidate.provider, p_model_key: candidate.model, p_outcome: 'success', p_estimated_cost_usd: estimatedCostUsd, p_estimated_neurons: estimatedNeurons || 0, p_failure_reason: null });
       return { ...result, provider: candidate.provider, estimatedCostUsd, estimatedNeurons, extension: result.extension || 'png' };
     } catch (error) {
       lastError = error;
       console.error('Image provider failed', candidate.provider, candidate.model, error?.providerCode || 'PROVIDER_ERROR');
-      await input.service.rpc('record_image_provider_event', { p_request_id: input.requestId, p_provider_key: candidate.provider, p_model_key: candidate.model, p_outcome: error?.providerCode === 'PROVIDER_QUOTA' ? 'quota_exhausted' : 'failure', p_estimated_cost_usd: 0, p_estimated_neurons: 0, p_failure_reason: error?.providerCode || 'PROVIDER_ERROR' });
+      await input.service.rpc('record_image_provider_event', { p_request_id: input.requestId, p_provider_key: candidate.provider, p_model_key: candidate.model, p_outcome: error?.providerCode === 'PROVIDER_QUOTA' ? 'quota_exhausted' : 'failure', p_estimated_cost_usd: null, p_estimated_neurons: 0, p_failure_reason: error?.providerCode || 'PROVIDER_ERROR' });
       if (!isRetryableProviderFailure(error)) break;
     }
   }

@@ -155,7 +155,7 @@ Legend: `[x]` means implemented and verified at the appropriate recorded level. 
 - [x] Security and RLS verification — Existing production ownership and isolation controls were verified; new migrations require their own staging checks.
 - [ ] Privacy protections for children — Core private ownership protections exist; marketplace-specific privacy review remains.
 - [ ] Error handling — Existing handling is implemented; full launch-level verification remains.
-- [x] AI cost monitoring — Provider-reported text/image/cache/output usage and accurate effective-dated text/image token pricing are deployed and focused tests/database lint pass. Unavailable prices remain explicitly unpriced.
+- [ ] AI cost monitoring — Standard-vs-Batch pricing and cross-dashboard accounting corrections are implemented locally with 43 focused tests passing; migration and application deployment remain pending approval. Unavailable usage and actual provider billing remain explicitly unknown.
 - [ ] Mobile testing.
 - [ ] Accessibility.
 - [ ] Marketplace content moderation.

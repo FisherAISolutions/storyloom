@@ -4,7 +4,9 @@ export const IMAGE_MODELS = Object.freeze({
   'openai:gpt-image-2': {
     provider: 'openai', model: 'gpt-image-2', paid: true,
     capabilities: ['text_to_image', 'image_edit', 'single_reference', 'large_reference'],
-    estimatedCostUsd: 0.04, estimatedNeurons: null,
+    // Used only as a conservative pre-request spending-limit reservation.
+    // Post-request reporting uses provider token usage and ai_provider_pricing.
+    reservationCostUsd: 0.08, estimatedCostUsd: null, estimatedNeurons: null,
   },
   'cloudflare:@cf/black-forest-labs/flux-1-schnell': {
     provider: 'cloudflare', model: '@cf/black-forest-labs/flux-1-schnell', paid: false,

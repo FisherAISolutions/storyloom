@@ -113,15 +113,22 @@ async function claimImageGeneration(userId: string, requestId: string, operation
   if (error) throw new AppError('DATABASE', 'The image request could not be reserved.', 500);
 }
 
-async function finishImageGeneration(requestId: string, status: 'provider_completed' | 'completed' | 'failed', provider?: string, model?: string) {
-  const { error } = await service.from('image_generation_requests').update({ status, provider_key: provider || null, model_key: model || null, updated_at: new Date().toISOString() }).eq('request_id', requestId);
+async function finishImageGeneration(requestId: string, status: 'provider_completed' | 'completed' | 'failed', provider?: string, model?: string, outputPath?: string) {
+  const { error } = await service.from('image_generation_requests').update({ status, provider_key: provider || null, model_key: model || null, output_path: outputPath || null, updated_at: new Date().toISOString() }).eq('request_id', requestId);
   if (error) console.error('image generation request finalization failed', status);
 }
 async function usage(input: { userId: string; requestId: string; operation: string; storyId: string | null; model: string; success: boolean; reservation?: EntitlementReservation | null; providerUsage?: any; imageCount?: number | null; generationKind?: string | null; pageCount?: number | null; resourceId?: string | null; parentRequestId?: string | null; imageSize?: string | null; imageQuality?: string | null; failureStage?: string | null }) {
   const providerUsage = input.providerUsage || {}; const reservation = input.reservation;
   const inputDetails = providerUsage.input_tokens_details || {};
   const outputDetails = providerUsage.output_tokens_details || {};
-  try { await service.from('ai_usage').insert({ user_id: input.userId, request_id: input.requestId, reservation_id: reservation?.reservationId || null, operation: input.operation, story_id: input.storyId, model: input.model, success: input.success, input_tokens: providerUsage.input_tokens ?? null, output_tokens: providerUsage.output_tokens ?? null, input_text_tokens: inputDetails.text_tokens ?? null, input_image_tokens: inputDetails.image_tokens ?? null, cached_input_tokens: inputDetails.cached_tokens ?? inputDetails.image_tokens_details?.cached_tokens ?? null, image_output_tokens: outputDetails.image_tokens ?? (input.imageCount ? providerUsage.output_tokens ?? null : null), image_count: input.imageCount ?? null, generation_kind: input.generationKind || null, page_count: input.pageCount ?? null, resource_id: input.resourceId || null, parent_request_id: input.parentRequestId || null, image_size: input.imageSize || null, image_quality: input.imageQuality || null, entitlement_bucket: reservation?.bucket || null, entitlement_amount: reservation?.amount ?? null, plan_key: reservation?.planKey || null, failure_stage: input.failureStage || null }); } catch { console.error('ai_usage insert failed', input.operation); }
+  try {
+    const { error } = await service.from('ai_usage').insert({ user_id: input.userId, request_id: input.requestId, reservation_id: reservation?.reservationId || null, operation: input.operation, story_id: input.storyId, model: input.model, success: input.success, input_tokens: providerUsage.input_tokens ?? null, output_tokens: providerUsage.output_tokens ?? null, input_text_tokens: inputDetails.text_tokens ?? null, input_image_tokens: inputDetails.image_tokens ?? null, cached_input_tokens: inputDetails.cached_tokens ?? inputDetails.image_tokens_details?.cached_tokens ?? null, image_output_tokens: outputDetails.image_tokens ?? (input.imageCount ? providerUsage.output_tokens ?? null : null), image_count: input.imageCount ?? null, generation_kind: input.generationKind || null, page_count: input.pageCount ?? null, resource_id: input.resourceId || null, parent_request_id: input.parentRequestId || null, image_size: input.imageSize || null, image_quality: input.imageQuality || null, entitlement_bucket: reservation?.bucket || null, entitlement_amount: reservation?.amount ?? null, plan_key: reservation?.planKey || null, failure_stage: input.failureStage || null });
+    if (error) throw error;
+    if (input.success && reservation?.planKey === 'staff_test') {
+      const reconciled = await service.rpc('reconcile_admin_ai_test_cost', { p_request_id: input.requestId });
+      if (reconciled.error) console.error('staff AI cost reconciliation failed', input.operation, reconciled.error.code);
+    }
+  } catch { console.error('ai_usage insert failed', input.operation); }
 }
 
 function failureStage(code: string) {
@@ -153,6 +160,11 @@ Deno.serve(async (request) => {
     storyId = typeof body.storyId === 'string' ? uuid(body.storyId, 'Story ID') : null;
     if (action === 'analyze-character' || action === 'generate-character-image') {
       const characterId = uuid(body.characterId, 'Character ID'); resourceId = characterId; generationKind = action === 'analyze-character' ? 'character_analysis' : 'character_portrait'; const character = await ownedCharacter(client, characterId); const photo = await privatePhoto(client, userId, character);
+      if (action === 'generate-character-image') {
+        const prior = await service.from('image_generation_requests').select('status,output_path').eq('request_id', correlationId).eq('user_id', userId).maybeSingle();
+        if (prior.data?.status === 'provider_completed') throw new AppError('GENERATION_RECONCILIATION_REQUIRED', 'The provider completed this request and its result is awaiting safe reconciliation.', 409);
+        if (prior.data?.status === 'completed' && prior.data.output_path) return jsonResponse({ data: { character_image_path: prior.data.output_path, replayed: true } }, 200, headers);
+      }
       reservation = await assertAiEntitlement({ service, userId, requestId: correlationId, operation: action, requestedImageCount: action === 'generate-character-image' ? 1 : undefined });
       if (action === 'analyze-character') {
         const fields = ['hair', 'eyes', 'skin_or_surface', 'body_features', 'distinguishing_features'];
@@ -164,7 +176,7 @@ Deno.serve(async (request) => {
       }
       await claimImageGeneration(userId, correlationId, action); imageClaimed = true;
       const description = characterBibleDescription(character); const result = await generateConfiguredImage({ service, prompt: characterImagePrompt(description, character.character_kind || 'character'), references: [photo], requiredCapabilities: ['text_to_image', 'image_edit', 'single_reference', 'large_reference'], isPayingCustomer: reservation.planKey !== 'staff_test', requestId: correlationId }); providerCharged = true; await finishImageGeneration(correlationId, 'provider_completed', result.provider, result.model); const path = `${userId}/${characterId}/portrait.${result.extension}`;
-      await uploadImage(client, 'character-images', path, result.blob); await finishImageGeneration(correlationId, 'completed', result.provider, result.model); imageClaimed = false; await usage({ userId, requestId: correlationId, operation: action, storyId: null, model: result.model, success: true, reservation, providerUsage: result.usage, imageCount: 1, generationKind, resourceId, imageSize: '1024x1024', imageQuality: 'medium' }); await finalizeAiEntitlement(service, reservation); reservation = null; providerCharged = false; return jsonResponse({ data: { character_image_path: path } }, 200, headers);
+      await uploadImage(client, 'character-images', path, result.blob); await finishImageGeneration(correlationId, 'completed', result.provider, result.model, path); imageClaimed = false; await usage({ userId, requestId: correlationId, operation: action, storyId: null, model: result.model, success: true, reservation, providerUsage: result.usage, imageCount: 1, generationKind, resourceId, imageSize: '1024x1024', imageQuality: 'medium' }); await finalizeAiEntitlement(service, reservation); reservation = null; providerCharged = false; return jsonResponse({ data: { character_image_path: path } }, 200, headers);
     }
     if (!storyId) throw new AppError('VALIDATION', 'Story ID is required.');
     const story = await ownedStory(client, storyId);
@@ -172,12 +184,12 @@ Deno.serve(async (request) => {
       const rawPageNumber = body.pageNumber; if (!Number.isInteger(rawPageNumber) || (rawPageNumber as number) < 1 || (rawPageNumber as number) > 30) throw new AppError('VALIDATION', 'Page number is invalid.'); const pageNumber = rawPageNumber as number;
       const existingPage = await client.from('story_pages').select('id,text,illustration_scene,illustration_instructions,image_path').eq('story_id', storyId).eq('page_number', pageNumber).maybeSingle();
       if (existingPage.error) throw new AppError('DATABASE', 'The page could not be checked.', 500);
-      const priorRequest = await service.from('image_generation_requests').select('status').eq('request_id', correlationId).eq('user_id', userId).maybeSingle();
+      const priorRequest = await service.from('image_generation_requests').select('status,output_path').eq('request_id', correlationId).eq('user_id', userId).maybeSingle();
       if (priorRequest.data?.status === 'provider_completed') throw new AppError('GENERATION_RECONCILIATION_REQUIRED', 'The provider completed this request and its result is awaiting safe reconciliation.', 409);
-      if (priorRequest.data?.status === 'completed' && existingPage.data?.image_path) {
+      if (priorRequest.data?.status === 'completed' && (priorRequest.data.output_path || existingPage.data?.image_path)) {
         const pending = await service.from('entitlement_usage').select('id').eq('request_id', correlationId).eq('user_id', userId).eq('status', 'reserved').maybeSingle();
         if (pending.data?.id) await finalizeAiEntitlement(service, { requestId: correlationId, reservationId: pending.data.id, planKey: 'reconciliation', bucket: 'image', amount: 1, remaining: 0 });
-        return jsonResponse({ data: { image_path: existingPage.data.image_path, replayed: true } }, 200, headers);
+        return jsonResponse({ data: { image_path: priorRequest.data.output_path || existingPage.data!.image_path, replayed: true } }, 200, headers);
       }
       const legacyPageRequest = !existingPage.data;
       if (legacyPageRequest && typeof body.text !== 'string') throw new AppError('PERMISSION_DENIED', 'The page is unavailable.', 403);
@@ -200,7 +212,7 @@ Deno.serve(async (request) => {
       const presentKeys = new Set(Array.isArray(context.scene?.characters_present) ? context.scene.characters_present.filter((value: unknown) => typeof value === 'string') : []);
       const characters = presentKeys.size ? allCharacters.filter((character) => presentKeys.has(character.key)) : allCharacters;
       const result = await generateConfiguredImage({ service, prompt: pageImagePrompt(scene, story.theme || '', characters, story.art_style, illustrationInstructions, worldIllustrationBlock(context), context.scene?.character_actions || '', context.world?.illustration_style_prompt || ''), requiredCapabilities: ['text_to_image'], isPayingCustomer: reservation.planKey !== 'staff_test', requestId: correlationId }); providerCharged = true; await finishImageGeneration(correlationId, 'provider_completed', result.provider, result.model); const path = `${userId}/${storyId}/pages/${String(pageNumber).padStart(3, '0')}.${result.extension}`;
-      await uploadImage(client, 'story-images', path, result.blob); if (existingPage.data?.id) { const persisted = await client.from('story_pages').update({ image_path: path }).eq('id', existingPage.data.id).eq('story_id', storyId).select('id').single(); if (persisted.error) throw new AppError('DATABASE', 'The page image could not be linked.', 500); } await finishImageGeneration(correlationId, 'completed', result.provider, result.model); imageClaimed = false; await usage({ userId, requestId: correlationId, operation: meteredOperation, storyId, model: result.model, success: true, reservation, providerUsage: result.usage, imageCount: 1, generationKind, pageCount: pageNumber, parentRequestId, imageSize: '1024x1024', imageQuality: 'medium' }); await finalizeAiEntitlement(service, reservation); reservation = null; providerCharged = false; return jsonResponse({ data: { image_path: path } }, 200, headers);
+      await uploadImage(client, 'story-images', path, result.blob); if (existingPage.data?.id) { const persisted = await client.from('story_pages').update({ image_path: path }).eq('id', existingPage.data.id).eq('story_id', storyId).select('id').single(); if (persisted.error) throw new AppError('DATABASE', 'The page image could not be linked.', 500); } await finishImageGeneration(correlationId, 'completed', result.provider, result.model, path); imageClaimed = false; await usage({ userId, requestId: correlationId, operation: meteredOperation, storyId, model: result.model, success: true, reservation, providerUsage: result.usage, imageCount: 1, generationKind, pageCount: pageNumber, parentRequestId, imageSize: '1024x1024', imageQuality: 'medium' }); await finalizeAiEntitlement(service, reservation); reservation = null; providerCharged = false; return jsonResponse({ data: { image_path: path } }, 200, headers);
     }
     if (action === 'suggest-continuation') {
       generationKind = 'continuation_suggestion'; reservation = await assertAiEntitlement({ service, userId, requestId: correlationId, operation: action, storyId });
@@ -229,11 +241,15 @@ Deno.serve(async (request) => {
       await usage({ userId, requestId: correlationId, operation: action, storyId, model: result.model, success: true, reservation, providerUsage: result.usage, generationKind, pageCount: texts.length }); await finalizeAiEntitlement(service, reservation); reservation = null; return jsonResponse({ data: { translations: value.translations } }, 200, headers);
     }
     if (action === 'generate-cover') {
-      generationKind = 'custom_cover'; const prompt = text(body.prompt, 'Cover prompt', LIMITS.PROMPT); if (!ART_STYLE_PROMPTS[story.art_style]) throw new AppError('VALIDATION', 'Art style is not supported.'); reservation = await assertAiEntitlement({ service, userId, requestId: correlationId, operation: action, storyId, requestedImageCount: 1 }); await claimImageGeneration(userId, correlationId, action); imageClaimed = true;
+      generationKind = 'custom_cover'; const prompt = text(body.prompt, 'Cover prompt', LIMITS.PROMPT); if (!ART_STYLE_PROMPTS[story.art_style]) throw new AppError('VALIDATION', 'Art style is not supported.');
+      const prior = await service.from('image_generation_requests').select('status,output_path').eq('request_id', correlationId).eq('user_id', userId).maybeSingle();
+      if (prior.data?.status === 'provider_completed') throw new AppError('GENERATION_RECONCILIATION_REQUIRED', 'The provider completed this request and its result is awaiting safe reconciliation.', 409);
+      if (prior.data?.status === 'completed' && prior.data.output_path) return jsonResponse({ data: { cover_image_path: prior.data.output_path, replayed: true } }, 200, headers);
+      reservation = await assertAiEntitlement({ service, userId, requestId: correlationId, operation: action, storyId, requestedImageCount: 1 }); await claimImageGeneration(userId, correlationId, action); imageClaimed = true;
       const context = await worldContext(client, storyId, 1); const characters = await storyCharacters(client, story, 1);
       const continuityPrompt = `${prompt}\n${worldIllustrationBlock(context)}\n${characters.length ? `Use these locked character identities:\n${characters.map((character, index) => `Character ${index + 1}: ${character.name ? `${character.name}. ` : ''}${character.description}`).join('\n')}` : ''}\nStyle: ${context.world?.illustration_style_prompt || ART_STYLE_PROMPTS[story.art_style]}. No words or text in the image.`;
       const result = await generateConfiguredImage({ service, prompt: continuityPrompt, requiredCapabilities: ['text_to_image'], isPayingCustomer: reservation.planKey !== 'staff_test', requestId: correlationId }); providerCharged = true; await finishImageGeneration(correlationId, 'provider_completed', result.provider, result.model); const path = `${userId}/${storyId}/cover.${result.extension}`;
-      await uploadImage(client, 'story-images', path, result.blob); await finishImageGeneration(correlationId, 'completed', result.provider, result.model); imageClaimed = false; await usage({ userId, requestId: correlationId, operation: action, storyId, model: result.model, success: true, reservation, providerUsage: result.usage, imageCount: 1, generationKind, imageSize: '1024x1024', imageQuality: 'medium' }); await finalizeAiEntitlement(service, reservation); reservation = null; providerCharged = false; return jsonResponse({ data: { cover_image_path: path } }, 200, headers);
+      await uploadImage(client, 'story-images', path, result.blob); await finishImageGeneration(correlationId, 'completed', result.provider, result.model, path); imageClaimed = false; await usage({ userId, requestId: correlationId, operation: action, storyId, model: result.model, success: true, reservation, providerUsage: result.usage, imageCount: 1, generationKind, imageSize: '1024x1024', imageQuality: 'medium' }); await finalizeAiEntitlement(service, reservation); reservation = null; providerCharged = false; return jsonResponse({ data: { cover_image_path: path } }, 200, headers);
     }
     throw new AppError('VALIDATION', 'Action is not supported.');
   } catch (caught) {

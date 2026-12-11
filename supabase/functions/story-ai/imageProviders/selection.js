@@ -7,7 +7,7 @@ export function selectImageProviders({ mode, providers, requiredCapabilities, al
     .filter((entry) => supportsCapabilities(entry.definition, requiredCapabilities))
     .filter((entry) => entry.remainingRequests == null || entry.remainingRequests > 0)
     .filter((entry) => entry.remainingNeurons == null || entry.definition.estimatedNeurons == null || entry.remainingNeurons >= entry.definition.estimatedNeurons)
-    .filter((entry) => !entry.definition.paid || entry.remainingSpendUsd == null || entry.remainingSpendUsd >= entry.definition.estimatedCostUsd);
+    .filter((entry) => !entry.definition.paid || entry.remainingSpendUsd == null || entry.remainingSpendUsd >= entry.definition.reservationCostUsd);
 
   if (mode === 'openai_only') return enabled.filter((entry) => entry.provider === 'openai').slice(0, 1);
   if (mode === 'manual') return enabled.sort((a, b) => a.priority - b.priority).slice(0, 1);

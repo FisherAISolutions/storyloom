@@ -72,7 +72,7 @@ export async function analyzeChildCharacter(characterId) {
   return result.appearance_bible;
 }
 
-export async function generateCharacterImage(characterId) {
-  const result = await aiService.generateCharacterImage(characterId);
+export async function generateCharacterImage(characterId, requestId) {
+  const result = await aiService.generateCharacterImage(characterId, requestId);
   return result.character_image_path;
 }

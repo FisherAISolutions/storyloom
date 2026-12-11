@@ -22,9 +22,9 @@ async function invokeAi(action, payload = {}) {
 
 export const generateStory = (input) => invokeAi('generate-story', input);
 export const analyzeCharacter = (characterId) => invokeAi('analyze-character', { characterId });
-export const generateCharacterImage = (characterId) => invokeAi('generate-character-image', { characterId });
+export const generateCharacterImage = (characterId, requestId) => invokeAi('generate-character-image', { characterId, requestId });
 export const generatePageImage = (input) => invokeAi('generate-page-image', input);
 export const suggestContinuation = (storyId) => invokeAi('suggest-continuation', { storyId });
 export const continueStory = (storyId, pageCount, continuationPrompt) => invokeAi('continue-story', { storyId, pageCount, continuationPrompt });
 export const translateStory = (storyId, language) => invokeAi('translate-story', { storyId, language });
-export const generateCover = (storyId, prompt) => invokeAi('generate-cover', { storyId, prompt });
+export const generateCover = (storyId, prompt, requestId) => invokeAi('generate-cover', { storyId, prompt, requestId });

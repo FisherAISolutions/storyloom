@@ -219,3 +219,11 @@ Release commit `64d654a` was pushed to production `main`; Vercel completed succe
 - Completed an actual sandbox Connect financial-rail check: a $2 test charge funded an $0.80 transfer to the existing transfer-capable recipient and the full transfer was reversed. No live funds or payouts were used.
 - Added a guarded live Stripe preflight script, live Price mapping template, expanded Owner operations runbook, and a sequential owner launch checklist. The preflight verifies account/project/Price identity, can set four secrets through hidden prompts, and cannot apply SQL, deploy code, activate features, or initiate payments.
 - Commercial programs, referral scheduling, Living Storybooks, print fulfillment, live mode, and real payouts remain disabled. End-to-end app marketplace/affiliate/referral acceptance with real sandbox Checkout identities remains pending Owner-controlled test accounts and explicit temporary feature activation.
+
+## Milestone: AI cost accounting and generation reliability correction (local)
+
+- Confirmed the deployed GPT Image pricing row used Batch rates even though `story-ai` uses synchronous Standard image endpoints. A pending forward-only migration corrects GPT-Image-2 Standard modality rates and makes Admin provider totals, AI Economics, spending controls, and tester-budget reconciliation share the detailed token estimator.
+- Removed the independent `$0.04` OpenAI provider estimate. Successful requests without sufficient provider usage remain explicitly unpriced; actual OpenAI charges, complimentary-token discounts, and live revenue remain `NULL` unless supplied by an authoritative source.
+- AI Economics now separates complete, incomplete, and failed initial books and derives maximum-under-quota costs and margins from existing plan allowances without changing plans or credits.
+- Added refresh-safe request IDs and completed-output replay for repaint, cover, and character generation. This prevents duplicate provider calls and duplicate credit deductions after browser refresh when durable output was already saved.
+- Provider errors now use safe status classes and log only status, endpoint class, and provider request ID. Focused cost/recovery tests pass (43/43); ESLint and the production build pass. Migration, function/frontend deployment, commit, and production data remain unchanged pending approval.

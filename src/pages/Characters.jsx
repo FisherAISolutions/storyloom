@@ -10,6 +10,7 @@ import CharacterBibleFields from '@/components/CharacterBibleFields';
 import { buildCharacterDescription, EMPTY_APPEARANCE_BIBLE, hasAppearanceDetails, normalizeAppearanceBible } from '@/lib/characterBible';
 import * as charactersService from '@/services/characters';
 import { STORAGE_BUCKETS, uploadCharacterPhoto } from '@/services/storage';
+import { completeGenerationRequest, resumableGenerationRequestId } from '@/lib/generationRequest';
 
 const emptyBible = () => ({ ...EMPTY_APPEARANCE_BIBLE });
 
@@ -86,7 +87,10 @@ export default function Characters() {
           toast({ title: 'Photo details need review', description: analysisError?.message || 'The character was saved with the details you entered.' });
         }
         setProgress('Painting the storybook portrait…');
-        const characterImagePath = await generateCharacterImage(character.id);
+        const generationKey = `character:${character.id}`;
+        const requestId = resumableGenerationRequestId(generationKey, photoPath);
+        const characterImagePath = await generateCharacterImage(character.id, requestId);
+        completeGenerationRequest(generationKey, requestId);
         await charactersService.update(character.id, { character_image_path: characterImagePath });
       }
 

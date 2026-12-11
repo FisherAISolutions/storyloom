@@ -7,6 +7,7 @@ import { Loader2, Wand2, Save, X } from 'lucide-react';
 import PrivateImage from '@/components/PrivateImage';
 import * as storiesService from '@/services/stories';
 import { invalidatePrivateImageUrl, STORAGE_BUCKETS } from '@/services/storage';
+import { completeGenerationRequest, resumableGenerationRequestId } from '@/lib/generationRequest';
 
 export default function CoverCreator({ story, onClose, onSaved }) {
   const [prompt, setPrompt] = useState('');
@@ -26,8 +27,12 @@ export default function CoverCreator({ story, onClose, onSaved }) {
   async function generate() {
     setGenerating(true);
     setError('');
+    const generationKey = `cover:${story.id}`;
+    const fingerprint = prompt.trim();
+    const requestId = resumableGenerationRequestId(generationKey, fingerprint);
     try {
-      const result = await generateCover(story.id, prompt);
+      const result = await generateCover(story.id, prompt, requestId);
+      completeGenerationRequest(generationKey, requestId);
       invalidatePrivateImageUrl(STORAGE_BUCKETS.STORY_IMAGES, result.cover_image_path);
       setImagePath(result.cover_image_path);
       setImageRevision(Date.now());

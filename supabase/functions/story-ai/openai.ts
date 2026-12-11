@@ -13,8 +13,15 @@ async function openAiFetch(path: string, init: RequestInit) {
     headers: { Authorization: `Bearer ${apiKey()}`, ...init.headers },
   });
   if (!response.ok) {
-    console.error('OpenAI request failed', path, response.status);
-    throw new AppError(response.status === 429 ? 'RATE_LIMIT' : 'AI_PROVIDER', response.status === 429 ? 'AI capacity is temporarily limited. Please try again shortly.' : 'The AI provider could not complete the request.', response.status === 429 ? 429 : 502);
+    const requestId = response.headers.get('x-request-id');
+    const providerCode = response.status === 429 ? 'PROVIDER_QUOTA'
+      : response.status === 400 || response.status === 422 ? 'PROVIDER_REJECTED'
+      : response.status === 401 || response.status === 403 ? 'PROVIDER_AUTH'
+      : response.status >= 500 ? 'PROVIDER_UNAVAILABLE' : 'PROVIDER_ERROR';
+    console.error('OpenAI request failed', path, response.status, providerCode, requestId || 'no-request-id');
+    const error: any = new AppError(response.status === 429 ? 'RATE_LIMIT' : 'AI_PROVIDER', response.status === 429 ? 'AI capacity is temporarily limited. Please try again shortly.' : 'The AI provider could not complete the request.', response.status === 429 ? 429 : 502);
+    error.providerCode = providerCode;
+    throw error;
   }
   return response.json();
 }

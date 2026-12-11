@@ -16,6 +16,7 @@ import * as storiesService from '@/services/stories';
 import * as storyPagesService from '@/services/storyPages';
 import * as communityService from '@/services/community';
 import { invalidatePrivateImageUrl, STORAGE_BUCKETS } from '@/services/storage';
+import { completeGenerationRequest, resumableGenerationRequestId } from '@/lib/generationRequest';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 export default function StoryEditor() {
@@ -142,9 +143,13 @@ export default function StoryEditor() {
     if (!page || !story) return;
     setRegenerating(true);
     setError('');
+    const generationKey = `repaint:${story.id}:${page.id}`;
+    const fingerprint = `${page.image_path || ''}\n${illustrationDraft.trim()}`;
+    const requestId = resumableGenerationRequestId(generationKey, fingerprint);
     try {
       await storyPagesService.update(page.id, { illustration_instructions: illustrationDraft.trim() });
-      const imagePath = await generatePageImage({ storyId: story.id, pageNumber: page.page_number });
+      const imagePath = await generatePageImage({ storyId: story.id, pageNumber: page.page_number, requestId });
+      completeGenerationRequest(generationKey, requestId);
       invalidatePrivateImageUrl(STORAGE_BUCKETS.STORY_IMAGES, imagePath);
       const revision = Date.now();
       const updated = { ...page, image_path: imagePath, _imageRevision: revision };
