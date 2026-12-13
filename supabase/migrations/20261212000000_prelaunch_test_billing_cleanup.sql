@@ -84,6 +84,14 @@ update public.stripe_customers sc set stripe_mode='test'
 where stripe_mode is null
   and exists(select 1 from public.purchased_credit_grants g where g.user_id=sc.user_id);
 update public.purchased_credit_grants set stripe_mode='test';
+-- Independently verified sandbox customer.
+-- Stripe account: acct_1S5NiGH8FszCF9JP
+-- Customer livemode=false and Supabase metadata verified.
+update public.stripe_customers
+set stripe_mode='test'
+where stripe_mode is null
+  and stripe_customer_id='cus_VkRsarfydkMCoI'
+  and user_id='5f7a88a4-1fe2-4ceb-a709-14316ad29799';
 
 do $$
 begin
