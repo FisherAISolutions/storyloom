@@ -11,7 +11,7 @@ begin
   limit 1
   for update;
 
-  if not found or v_run.stripe_mode <> 'test' then raise exception 'RESTORE_ARCHIVE_NOT_FOUND';end if;
+  if not found or v_run.stripe_mode not in ('test','mixed') then raise exception 'RESTORE_ARCHIVE_NOT_FOUND';end if;
   if exists(select 1 from public.stripe_customers)
     or exists(select 1 from public.subscriptions)
     or exists(select 1 from public.subscription_checkout_requests)
@@ -23,10 +23,10 @@ begin
 
   insert into public.stripe_customers
     select (jsonb_populate_record(null::public.stripe_customers,record_data)).*
-    from public.billing_test_archive_records where cleanup_run_id=v_run.id and source_table='stripe_customers';
+    from public.billing_test_archive_records where cleanup_run_id=v_run.id and source_table='stripe_customers' and stripe_mode='test';
   insert into public.subscriptions
     select (jsonb_populate_record(null::public.subscriptions,record_data)).*
-    from public.billing_test_archive_records where cleanup_run_id=v_run.id and source_table='subscriptions';
+    from public.billing_test_archive_records where cleanup_run_id=v_run.id and source_table='subscriptions' and stripe_mode='test';
   insert into public.subscription_checkout_requests
     select (jsonb_populate_record(null::public.subscription_checkout_requests,record_data)).*
     from public.billing_test_archive_records where cleanup_run_id=v_run.id and source_table='subscription_checkout_requests';
@@ -35,7 +35,7 @@ begin
     from public.billing_test_archive_records where cleanup_run_id=v_run.id and source_table='credit_checkout_requests';
   insert into public.purchased_credit_grants
     select (jsonb_populate_record(null::public.purchased_credit_grants,record_data)).*
-    from public.billing_test_archive_records where cleanup_run_id=v_run.id and source_table='purchased_credit_grants';
+    from public.billing_test_archive_records where cleanup_run_id=v_run.id and source_table='purchased_credit_grants' and stripe_mode='test';
   insert into public.stripe_webhook_events
     select (jsonb_populate_record(null::public.stripe_webhook_events,record_data)).*
     from public.billing_test_archive_records where cleanup_run_id=v_run.id and source_table='stripe_webhook_events';

@@ -46,7 +46,7 @@ Legend: `[x]` means implemented and verified at the appropriate recorded level. 
 - [x] Customer billing portal.
 - [ ] Credit purchases — One-time Starter and three permanent pack flows, mappings, and fulfillment functions are deployed; controlled sandbox purchase/refund acceptance remains.
 - [x] Webhook verification and idempotency.
-- [ ] Prelaunch test-billing cleanup — Reversible archive/removal, Stripe-mode customer isolation, and historical-webhook cutoff are locally validated; production application awaits Stripe-object ownership verification and Owner approval.
+- [ ] Prelaunch test-billing cleanup — Fail-closed environment classification, reversible test-record archive/removal, separately preserved historical live subscription, Stripe-mode customer isolation, and historical-webhook cutoff are locally validated; one read-only original-account Subscription lookup and Owner production approval remain.
 - [x] Subscription entitlement synchronization.
 - [ ] Payment and refund handling — Trusted Charge/PaymentIntent matching, async Checkout, duplicate protection, debt handling, and reversal functions are deployed; Stripe sandbox event acceptance remains.
 - [ ] Production billing readiness — Needs Stripe Dashboard and live-mode readiness review.

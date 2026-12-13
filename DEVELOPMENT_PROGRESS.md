@@ -16,6 +16,10 @@ The Immagined parent-platform rebrand is deployed. Final prelaunch corrections a
 
 ## Recently completed
 
+- Reconciled the two production Creator subscription IDs directly against Connect sandbox `acct_1S5NiGH8FszCF9JP`; both are active test-mode objects. The older canceled Family ID is absent from that sandbox and remains pending one read-only lookup against original account `acct_1S5NhuHEiMUagmiv`.
+- Corrected the pending prelaunch billing cleanup so legacy records receive no implicit test default. Exact Subscription IDs are classified first, unknown objects fail closed, and the canceled historical live subscription is preserved separately in the immutable archive and excluded from test-mode rollback.
+- Rehearsed the corrected forward migration and rollback against the isolated restored PostgreSQL clone. Test customers, Creator subscriptions, credit grants, Checkout history, and webhook history restored; the canceled historical live subscription remained archived as designed. Focused contract tests passed. No production migration, deployment, secret change, or payment occurred.
+
 - Deployed the Immagined wordmark, navy/purple platform identity, responsive homepage hierarchy, favicon, page titles, canonical/social metadata, manifest, robots, and sitemap while retaining MyStorybook AI studio and plan naming.
 - Verified 21 focused branding, authentication-boundary, and billing-contract tests, ESLint, the production build, and the responsive rendered homepage. Vercel reported the production deployment successful.
 - Removed public navigation to disabled affiliate/referral programs and guarded the support address behind an explicit verified-mailbox flag. No Stripe product, price, database, Edge Function, secret, customer content, or commercial activation setting changed.

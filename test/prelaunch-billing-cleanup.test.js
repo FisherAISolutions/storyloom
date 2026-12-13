@@ -22,13 +22,28 @@ test('cleanup archives only approved test billing associations',()=>{
 });
 
 test('cleanup fails closed around reservations and non-test records',()=>{
+  assert.match(migration,/^begin;/m);
+  assert.match(migration,/^commit;/m);
   assert.match(migration,/PURCHASED_CREDIT_RESERVATIONS_PRESENT/);
   assert.match(migration,/AI_RESERVATIONS_PRESENT/);
-  assert.match(migration,/NON_TEST_BILLING_RECORDS_PRESENT/);
+  assert.match(migration,/UNKNOWN_SUBSCRIPTION_ENVIRONMENT/);
+  assert.match(migration,/UNKNOWN_BILLING_OBJECT_ENVIRONMENT/);
+  assert.match(migration,/UNAPPROVED_LIVE_BILLING_RECORD/);
   assert.match(migration,/ARCHIVE_COUNT_MISMATCH/);
   assert.match(migration,/enable row level security/);
   assert.match(migration,/revoke all on public\.billing_test_cleanup_runs,public\.billing_test_archive_records from public,anon,authenticated/);
   assert.match(migration,/BILLING_ARCHIVE_IMMUTABLE/);
+});
+
+test('legacy environments are established explicitly before defaults become available',()=>{
+  const classify=migration.indexOf("when 'sub_1U2M77HEiMUagmivB6G40OLK' then 'live'");
+  const defaults=migration.indexOf("alter column stripe_mode set default 'test'");
+  assert.ok(classify>0&&defaults>classify);
+  assert.doesNotMatch(migration,/add column stripe_mode text not null default 'test'/);
+  assert.match(migration,/when 'sub_1UgKxiH8FszCF9JPfsI1nOlz' then 'test'/);
+  assert.match(migration,/when 'sub_1UgOFAH8FszCF9JPbbE0nnu8' then 'test'/);
+  assert.match(migration,/stripe_mode text not null check \(stripe_mode in \('test','live','not_applicable'\)\)/);
+  assert.match(migration,/values\(v_run_id,'mixed'/);
 });
 
 test('customer mappings are isolated by Stripe mode',()=>{
@@ -55,14 +70,14 @@ test('old or wrong-environment billing webhooks are ignored before claiming',()=
 });
 
 test('rollback is guarded and restores archived rows transactionally',()=>{
-  assert.match(rollback,/begin;/);
-  assert.match(rollback,/RESTORE_TARGET_NOT_EMPTY/);
-  assert.match(rollback,/jsonb_populate_record/);
-  assert.match(rollback,/archived_counts/);
-  assert.match(rollback,/commit;/);
+  assert.match(rollback,/canceled historical live subscription deliberately remains in the immutable archive/);
   assert.match(rollbackSql,/\\set ON_ERROR_STOP on/);
+  assert.match(rollbackSql,/begin;/);
   assert.match(rollbackSql,/RESTORE_TARGET_NOT_EMPTY/);
   assert.match(rollbackSql,/jsonb_populate_record/);
+  assert.match(rollbackSql,/commit;/);
+  assert.match(rollbackSql,/stripe_mode='test'/);
+  assert.doesNotMatch(rollbackSql,/source_table='subscriptions';/);
 });
 
 test('staff and complimentary paths remain independent of subscriptions',()=>{

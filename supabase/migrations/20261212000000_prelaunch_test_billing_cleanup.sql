@@ -2,9 +2,11 @@
 -- This migration intentionally preserves users, content, AI usage, staff access,
 -- complimentary grants, catalog prices, and all commercial feature settings.
 
+begin;
+
 create table public.billing_test_cleanup_runs (
   id uuid primary key default gen_random_uuid(),
-  stripe_mode text not null check (stripe_mode in ('test','live')),
+  stripe_mode text not null check (stripe_mode in ('test','live','mixed')),
   reason text not null,
   archived_counts jsonb not null,
   previous_accept_events_after timestamptz,
@@ -21,6 +23,7 @@ create table public.billing_test_archive_records (
   )),
   source_pk text not null,
   user_id uuid,
+  stripe_mode text not null check (stripe_mode in ('test','live','not_applicable')),
   record_data jsonb not null,
   archived_at timestamptz not null default now(),
   primary key (cleanup_run_id, source_table, source_pk)
@@ -38,14 +41,65 @@ create trigger billing_test_archive_immutable before update or delete on public.
 for each row execute function public.prevent_billing_archive_mutation();
 
 alter table public.stripe_customers
-  add column stripe_mode text not null default 'test' check (stripe_mode in ('test','live'));
-alter table public.stripe_customers drop constraint stripe_customers_pkey;
-alter table public.stripe_customers add primary key (user_id,stripe_mode);
+  add column stripe_mode text check (stripe_mode in ('test','live'));
 
 alter table public.subscriptions
-  add column stripe_mode text not null default 'test' check (stripe_mode in ('test','live'));
+  add column stripe_mode text check (stripe_mode in ('test','live'));
 alter table public.purchased_credit_grants
-  add column stripe_mode text not null default 'test' check (stripe_mode in ('test','live'));
+  add column stripe_mode text check (stripe_mode in ('test','live'));
+
+-- Environment classification is explicit and fail-closed. Never default legacy
+-- rows to test before their originating Stripe environment is established.
+update public.subscriptions
+set stripe_mode=case stripe_subscription_id
+  when 'sub_1U2M77HEiMUagmivB6G40OLK' then 'live'
+  when 'sub_1UgKxiH8FszCF9JPfsI1nOlz' then 'test'
+  when 'sub_1UgOFAH8FszCF9JPbbE0nnu8' then 'test'
+end;
+
+do $$
+begin
+  if exists(select 1 from public.subscriptions where stripe_mode is null) then
+    raise exception 'UNKNOWN_SUBSCRIPTION_ENVIRONMENT';
+  end if;
+  if exists(
+    select stripe_customer_id from public.subscriptions
+    group by stripe_customer_id having count(distinct stripe_mode)>1
+  ) then raise exception 'AMBIGUOUS_CUSTOMER_ENVIRONMENT';end if;
+end;$$;
+
+update public.stripe_customers sc set stripe_mode=x.stripe_mode
+from (
+  select stripe_customer_id,min(stripe_mode) stripe_mode
+  from public.subscriptions group by stripe_customer_id
+) x where x.stripe_customer_id=sc.stripe_customer_id;
+
+-- The owner verified that all permanent-credit purchases are sandbox test
+-- purchases and that no real customer payment has occurred. This association
+-- classifies only customers tied to those preserved grant records; any other
+-- unclassified customer aborts the migration.
+update public.stripe_customers sc set stripe_mode='test'
+where stripe_mode is null
+  and exists(select 1 from public.purchased_credit_grants g where g.user_id=sc.user_id);
+update public.purchased_credit_grants set stripe_mode='test';
+
+do $$
+begin
+  if exists(select 1 from public.stripe_customers where stripe_mode is null)
+    or exists(select 1 from public.purchased_credit_grants where stripe_mode is null) then
+    raise exception 'UNKNOWN_BILLING_OBJECT_ENVIRONMENT';
+  end if;
+  if exists(
+    select 1 from public.subscriptions
+    where stripe_mode='live'
+      and (stripe_subscription_id<>'sub_1U2M77HEiMUagmivB6G40OLK' or status<>'canceled')
+  ) or exists(select 1 from public.purchased_credit_grants where stripe_mode='live') then
+    raise exception 'UNAPPROVED_LIVE_BILLING_RECORD';
+  end if;
+end;$$;
+
+alter table public.stripe_customers drop constraint stripe_customers_pkey;
+alter table public.stripe_customers add primary key (user_id,stripe_mode);
 
 create table public.billing_runtime_environment (
   id boolean primary key default true check (id),
@@ -123,12 +177,6 @@ begin
     or exists(select 1 from public.admin_ai_test_usage where status='reserved') then
     raise exception 'AI_RESERVATIONS_PRESENT';
   end if;
-  if exists(select 1 from public.stripe_customers where stripe_mode<>'test')
-    or exists(select 1 from public.subscriptions where stripe_mode<>'test')
-    or exists(select 1 from public.purchased_credit_grants where stripe_mode<>'test') then
-    raise exception 'NON_TEST_BILLING_RECORDS_PRESENT';
-  end if;
-
   select accept_events_created_at_or_after into v_previous_cutoff
   from public.billing_runtime_environment where id=true for update;
 
@@ -142,20 +190,20 @@ begin
   ) into v_counts;
 
   insert into public.billing_test_cleanup_runs(id,stripe_mode,reason,archived_counts,previous_accept_events_after)
-  values(v_run_id,'test','Owner-approved prelaunch cleanup of test-only billing associations',v_counts,v_previous_cutoff);
+  values(v_run_id,'mixed','Owner-approved prelaunch cleanup of test billing associations with separately preserved canceled historical live subscription',v_counts,v_previous_cutoff);
 
-  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,record_data)
-    select v_run_id,'stripe_customers',user_id::text,user_id,to_jsonb(t) from public.stripe_customers t;
-  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,record_data)
-    select v_run_id,'subscriptions',id::text,user_id,to_jsonb(t) from public.subscriptions t;
-  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,record_data)
-    select v_run_id,'subscription_checkout_requests',id::text,user_id,to_jsonb(t) from public.subscription_checkout_requests t;
-  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,record_data)
-    select v_run_id,'credit_checkout_requests',id::text,user_id,to_jsonb(t) from public.credit_checkout_requests t;
-  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,record_data)
-    select v_run_id,'purchased_credit_grants',id::text,user_id,to_jsonb(t) from public.purchased_credit_grants t;
-  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,record_data)
-    select v_run_id,'stripe_webhook_events',stripe_event_id,null,to_jsonb(t) from public.stripe_webhook_events t;
+  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,stripe_mode,record_data)
+    select v_run_id,'stripe_customers',user_id::text,user_id,stripe_mode,to_jsonb(t) from public.stripe_customers t;
+  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,stripe_mode,record_data)
+    select v_run_id,'subscriptions',id::text,user_id,stripe_mode,to_jsonb(t) from public.subscriptions t;
+  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,stripe_mode,record_data)
+    select v_run_id,'subscription_checkout_requests',id::text,user_id,'not_applicable',to_jsonb(t) from public.subscription_checkout_requests t;
+  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,stripe_mode,record_data)
+    select v_run_id,'credit_checkout_requests',id::text,user_id,'not_applicable',to_jsonb(t) from public.credit_checkout_requests t;
+  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,stripe_mode,record_data)
+    select v_run_id,'purchased_credit_grants',id::text,user_id,stripe_mode,to_jsonb(t) from public.purchased_credit_grants t;
+  insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,stripe_mode,record_data)
+    select v_run_id,'stripe_webhook_events',stripe_event_id,null,'not_applicable',to_jsonb(t) from public.stripe_webhook_events t;
 
   delete from public.credit_checkout_requests;
   delete from public.subscription_checkout_requests;
@@ -163,6 +211,10 @@ begin
   delete from public.subscriptions;
   delete from public.stripe_customers;
   delete from public.stripe_webhook_events;
+
+  alter table public.stripe_customers alter column stripe_mode set default 'test',alter column stripe_mode set not null;
+  alter table public.subscriptions alter column stripe_mode set default 'test',alter column stripe_mode set not null;
+  alter table public.purchased_credit_grants alter column stripe_mode set default 'test',alter column stripe_mode set not null;
 
   update public.billing_runtime_environment
   set accept_events_created_at_or_after=v_cutoff,cleanup_run_id=v_run_id,updated_at=v_cutoff
@@ -183,3 +235,5 @@ comment on table public.billing_test_archive_records is
   'Owner-approved immutable archive of removed prelaunch test billing associations. No browser grants or RLS policies.';
 comment on table public.billing_runtime_environment is
   'Server-only Stripe mode and webhook replay boundary. Live mode requires a separately approved cutover.';
+
+commit;
