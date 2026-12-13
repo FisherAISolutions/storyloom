@@ -1,4 +1,4 @@
-import { BillingError, response, safeFailure, service, stripeGet, stripeRecipientState, stripeV2, verifyStripeSignature } from '../_shared/billing.ts';
+import { BillingError, response, safeFailure, service, stripeGet, stripeMode, stripeRecipientState, stripeV2, verifyStripeSignature } from '../_shared/billing.ts';
 
 const webhookSecrets = [
   Deno.env.get('STRIPE_WEBHOOK_SECRET'),
@@ -7,15 +7,17 @@ const webhookSecrets = [
 ].filter((secret): secret is string => Boolean(secret));
 const subscriptionEvents = new Set(['customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed']);
 const allowedStatuses = new Set(['active','trialing','past_due','unpaid','canceled','incomplete','incomplete_expired','paused']);
+const billingStateEvents = new Set(['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','invoice.paid','invoice.payment_failed','charge.refunded','charge.dispute.created','radar.early_fraud_warning.created',...subscriptionEvents]);
 
 function timestamp(value: unknown) { return typeof value === 'number' ? new Date(value * 1000).toISOString() : null; }
 
 async function userForCustomer(customerId: string, metadataUserId?: string) {
-  const mapped = await service.from('stripe_customers').select('user_id').eq('stripe_customer_id', customerId).maybeSingle();
+  const mode=stripeMode();
+  const mapped = await service.from('stripe_customers').select('user_id').eq('stripe_customer_id', customerId).eq('stripe_mode',mode).maybeSingle();
   if (mapped.error) throw new BillingError('DATABASE', 'Customer mapping failed.', 500);
   if (mapped.data) return mapped.data.user_id;
   if (metadataUserId) {
-    const saved = await service.from('stripe_customers').insert({ user_id: metadataUserId, stripe_customer_id: customerId });
+    const saved = await service.from('stripe_customers').insert({ user_id: metadataUserId, stripe_customer_id: customerId,stripe_mode:mode });
     if (!saved.error) return metadataUserId;
   }
   throw new BillingError('CUSTOMER_UNMAPPED', 'Stripe customer is not mapped.', 409);
@@ -32,7 +34,7 @@ async function syncSubscription(subscription: any) {
   let scheduledPlanKey:string|null=null;let scheduledChangeAt:string|null=null;
   const scheduleId=objectId(subscription.schedule);
   if(!subscription.cancel_at_period_end&&scheduleId){const schedule=await stripeGet(`subscription_schedules/${encodeURIComponent(scheduleId)}`);const now=Math.floor(Date.now()/1000);const next=(schedule?.phases||[]).find((phase:any)=>Number(phase?.start_date)>now);const nextPrice=objectId(next?.items?.[0]?.price);if(nextPrice&&nextPrice!==priceId){const mapped=await service.from('billing_plans').select('plan_key').eq('stripe_price_id',nextPrice).maybeSingle();if(mapped.error)throw new BillingError('DATABASE','Scheduled plan lookup failed.',500);scheduledPlanKey=mapped.data?.plan_key||null;scheduledChangeAt=timestamp(next.start_date);}}
-  const payload = { user_id: userId, stripe_subscription_id: subscription.id, stripe_customer_id: customerId, stripe_price_id: priceId, plan_key: planLookup.data.plan_key, status: subscription.status, current_period_start: periodStart, current_period_end: periodEnd, cancel_at_period_end: Boolean(subscription.cancel_at_period_end), trial_end: timestamp(subscription.trial_end),scheduled_plan_key:scheduledPlanKey,scheduled_change_at:scheduledChangeAt };
+  const payload = { user_id: userId, stripe_subscription_id: subscription.id, stripe_customer_id: customerId, stripe_price_id: priceId, plan_key: planLookup.data.plan_key, status: subscription.status, current_period_start: periodStart, current_period_end: periodEnd, cancel_at_period_end: Boolean(subscription.cancel_at_period_end), trial_end: timestamp(subscription.trial_end),scheduled_plan_key:scheduledPlanKey,scheduled_change_at:scheduledChangeAt,stripe_mode:stripeMode() };
   const saved = await service.from('subscriptions').upsert(payload, { onConflict: 'stripe_subscription_id' });
   if (saved.error) throw new BillingError('DATABASE', 'Subscription sync failed.', 500);
 }
@@ -172,13 +174,20 @@ Deno.serve(async (request) => {
   for (const secret of webhookSecrets) if (await verifyStripeSignature(raw, signature, secret)) { signatureValid = true; break; }
   if (!signatureValid) return response({ error: { code: 'SIGNATURE_INVALID', message: 'Webhook signature is invalid.' } }, 400);
   let event: any; try { event = JSON.parse(raw); } catch { return response({ error: { code: 'VALIDATION', message: 'Webhook body is invalid.' } }, 400); }
+  const eventCreated=timestamp(event.created);const eventLivemode=event.livemode;
+  if(billingStateEvents.has(event.type)){
+    if(typeof eventLivemode!=='boolean'||!eventCreated)return response({error:{code:'STRIPE_EVENT_INVALID',message:'Webhook environment metadata is missing.'}},400);
+    const environment=await service.rpc('stripe_event_environment_allowed',{p_livemode:eventLivemode,p_created_at:eventCreated});
+    if(environment.error)return response({error:{code:'DATABASE',message:'Webhook environment could not be verified.'}},500);
+    if(!environment.data)return response({received:true,ignored:true,reason:'environment_mismatch'},200);
+  }
   const claim = await service.rpc('claim_stripe_webhook_event', { p_event_id: event.id, p_event_type: event.type });
   if (claim.error) return response({ error: { code: 'DATABASE', message: 'Webhook event could not be claimed.' } }, 500);
   if (!claim.data) return response({ received: true, duplicate: true }, 200);
   try {
     if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
       const session = event.data?.object; const userId = session?.client_reference_id || session?.metadata?.supabase_user_id; const customerId = typeof session?.customer === 'string' ? session.customer : session?.customer?.id;
-      if (userId && customerId) { const saved = await service.from('stripe_customers').upsert({ user_id: userId, stripe_customer_id: customerId }, { onConflict: 'user_id' }); if (saved.error) throw new BillingError('DATABASE', 'Customer mapping failed.', 500); }
+      if (userId && customerId) { const mode=stripeMode();const saved = await service.from('stripe_customers').upsert({ user_id: userId, stripe_customer_id: customerId,stripe_mode:mode }, { onConflict: 'user_id,stripe_mode' }); if (saved.error) throw new BillingError('DATABASE', 'Customer mapping failed.', 500); }
       await recordMarketplacePurchase(session);
       await recordCreditPurchase(session);
       if(session?.payment_status!=='unpaid')await completeSubscriptionCheckout(session,true);

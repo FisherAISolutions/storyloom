@@ -6,6 +6,12 @@ export const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 export const STRIPE_KEY = Deno.env.get('STRIPE_SECRET_KEY') || '';
 export const service = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
+export function stripeMode(): 'test'|'live' {
+  if (STRIPE_KEY.startsWith('sk_test_') || STRIPE_KEY.startsWith('rk_test_')) return 'test';
+  if ((STRIPE_KEY.startsWith('sk_live_') || STRIPE_KEY.startsWith('rk_live_')) && Deno.env.get('STRIPE_LIVE_MODE') === 'enabled') return 'live';
+  throw new BillingError('BILLING_CONFIG', 'Stripe billing mode is not configured.', 503);
+}
+
 export class BillingError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message); }
 }
@@ -80,13 +86,14 @@ export function stripeRecipientState(account: any) {
 }
 
 export async function customerFor(user: { id: string; email?: string }) {
-  const existing = await service.from('stripe_customers').select('stripe_customer_id').eq('user_id', user.id).maybeSingle();
+  const mode = stripeMode();
+  const existing = await service.from('stripe_customers').select('stripe_customer_id').eq('user_id', user.id).eq('stripe_mode', mode).maybeSingle();
   if (existing.error) throw new BillingError('DATABASE', 'Billing details could not be loaded.', 500);
   if (existing.data) return existing.data.stripe_customer_id;
   const customer = await stripe('customers', { ...(user.email ? { email: user.email } : {}), 'metadata[supabase_user_id]': user.id });
-  const inserted = await service.from('stripe_customers').insert({ user_id: user.id, stripe_customer_id: customer.id }).select('stripe_customer_id').single();
+  const inserted = await service.from('stripe_customers').insert({ user_id: user.id, stripe_customer_id: customer.id, stripe_mode: mode }).select('stripe_customer_id').single();
   if (!inserted.error) return inserted.data.stripe_customer_id;
-  const raced = await service.from('stripe_customers').select('stripe_customer_id').eq('user_id', user.id).single();
+  const raced = await service.from('stripe_customers').select('stripe_customer_id').eq('user_id', user.id).eq('stripe_mode', mode).single();
   if (raced.error) throw new BillingError('DATABASE', 'Billing details could not be saved.', 500);
   return raced.data.stripe_customer_id;
 }

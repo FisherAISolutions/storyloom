@@ -227,3 +227,10 @@ Release commit `64d654a` was pushed to production `main`; Vercel completed succe
 - AI Economics now separates complete, incomplete, and failed initial books and derives maximum-under-quota costs and margins from existing plan allowances without changing plans or credits.
 - Added refresh-safe request IDs and completed-output replay for repaint, cover, and character generation. This prevents duplicate provider calls and duplicate credit deductions after browser refresh when durable output was already saved.
 - Provider errors now use safe status classes and log only status, endpoint class, and provider request ID. Focused cost/recovery tests pass (43/43); ESLint and the production build pass. Migration, function/frontend deployment, commit, and production data remain unchanged pending approval.
+
+## Milestone: reversible prelaunch test-billing cleanup (local)
+
+- Added a pending forward-only cleanup that archives the approved Stripe test customer, subscription, checkout, purchased-credit, and webhook rows before removing their active associations. The archive is RLS-protected with no browser grants; users, content, AI history, complimentary grants, staff limits, catalog prices, and commercial settings are untouched.
+- Customer mappings are now mode-scoped, a server-only webhook cutoff ignores historical deliveries before they can be claimed, and switching Stripe modes fails while active subscriptions or purchased credits remain.
+- Owner/Admin/Tester creation eligibility remains independent through the existing staff-test and complimentary-credit paths. `STRIPE_LIVE_MODE` and every commercial program remain disabled.
+- The forward migration and executable rollback were successfully rehearsed against an isolated clone of the restored database with archived/restored counts matching. Forty-six focused billing/security tests and ESLint pass. Production remains unchanged pending explicit approval and a read-only Stripe-object ownership check against the deployed Stripe account.
