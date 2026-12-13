@@ -23,7 +23,7 @@ create table public.billing_test_archive_records (
   )),
   source_pk text not null,
   user_id uuid,
-  stripe_mode text not null check (stripe_mode in ('test','live','not_applicable')),
+  stripe_mode text not null check (stripe_mode in ('test','live','legacy_unverified','not_applicable')),
   record_data jsonb not null,
   archived_at timestamptz not null default now(),
   primary key (cleanup_run_id, source_table, source_pk)
@@ -41,10 +41,12 @@ create trigger billing_test_archive_immutable before update or delete on public.
 for each row execute function public.prevent_billing_archive_mutation();
 
 alter table public.stripe_customers
-  add column stripe_mode text check (stripe_mode in ('test','live'));
+  add column stripe_mode text constraint stripe_customers_stripe_mode_check
+    check (stripe_mode in ('test','live','legacy_unverified'));
 
 alter table public.subscriptions
-  add column stripe_mode text check (stripe_mode in ('test','live'));
+  add column stripe_mode text constraint subscriptions_stripe_mode_check
+    check (stripe_mode in ('test','live','legacy_unverified'));
 alter table public.purchased_credit_grants
   add column stripe_mode text check (stripe_mode in ('test','live'));
 
@@ -52,7 +54,7 @@ alter table public.purchased_credit_grants
 -- rows to test before their originating Stripe environment is established.
 update public.subscriptions
 set stripe_mode=case stripe_subscription_id
-  when 'sub_1U2M77HEiMUagmivB6G40OLK' then 'live'
+  when 'sub_1U2M77HEiMUagmivB6G40OLK' then 'legacy_unverified'
   when 'sub_1UgKxiH8FszCF9JPfsI1nOlz' then 'test'
   when 'sub_1UgOFAH8FszCF9JPbbE0nnu8' then 'test'
 end;
@@ -91,9 +93,12 @@ begin
   end if;
   if exists(
     select 1 from public.subscriptions
-    where stripe_mode='live'
+    where stripe_mode='legacy_unverified'
       and (stripe_subscription_id<>'sub_1U2M77HEiMUagmivB6G40OLK' or status<>'canceled')
-  ) or exists(select 1 from public.purchased_credit_grants where stripe_mode='live') then
+  ) then raise exception 'UNAPPROVED_LEGACY_BILLING_RECORD';end if;
+  if exists(select 1 from public.subscriptions where stripe_mode='live')
+    or exists(select 1 from public.stripe_customers where stripe_mode='live')
+    or exists(select 1 from public.purchased_credit_grants where stripe_mode='live') then
     raise exception 'UNAPPROVED_LIVE_BILLING_RECORD';
   end if;
 end;$$;
@@ -190,7 +195,7 @@ begin
   ) into v_counts;
 
   insert into public.billing_test_cleanup_runs(id,stripe_mode,reason,archived_counts,previous_accept_events_after)
-  values(v_run_id,'mixed','Owner-approved prelaunch cleanup of test billing associations with separately preserved canceled historical live subscription',v_counts,v_previous_cutoff);
+  values(v_run_id,'mixed','Owner-approved prelaunch cleanup of test billing associations with separately preserved stale legacy subscription',v_counts,v_previous_cutoff);
 
   insert into public.billing_test_archive_records(cleanup_run_id,source_table,source_pk,user_id,stripe_mode,record_data)
     select v_run_id,'stripe_customers',user_id::text,user_id,stripe_mode,to_jsonb(t) from public.stripe_customers t;
@@ -212,6 +217,10 @@ begin
   delete from public.stripe_customers;
   delete from public.stripe_webhook_events;
 
+  alter table public.stripe_customers drop constraint stripe_customers_stripe_mode_check;
+  alter table public.stripe_customers add constraint stripe_customers_stripe_mode_check check (stripe_mode in ('test','live'));
+  alter table public.subscriptions drop constraint subscriptions_stripe_mode_check;
+  alter table public.subscriptions add constraint subscriptions_stripe_mode_check check (stripe_mode in ('test','live'));
   alter table public.stripe_customers alter column stripe_mode set default 'test',alter column stripe_mode set not null;
   alter table public.subscriptions alter column stripe_mode set default 'test',alter column stripe_mode set not null;
   alter table public.purchased_credit_grants alter column stripe_mode set default 'test',alter column stripe_mode set not null;

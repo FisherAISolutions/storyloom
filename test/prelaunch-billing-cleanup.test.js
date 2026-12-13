@@ -14,7 +14,7 @@ test('cleanup archives only approved test billing associations',()=>{
     assert.match(migration,new RegExp(`'${table}'`));
     assert.match(migration,new RegExp(`delete from public\\.${table}`));
   }
-  for(const preserved of ['profiles','stories','story_pages','child_characters','promotional_credit_grants','admin_ai_test_limits','ai_usage']){
+  for(const preserved of ['profiles','stories','story_pages','child_characters','promotional_credit_grants','admin_ai_test_limits','ai_usage','stripe_price_mappings']){
     assert.doesNotMatch(migration,new RegExp(`delete from public\\.${preserved}`));
   }
   assert.doesNotMatch(migration,/update public\.(billing_plans|credit_products)/);
@@ -28,6 +28,7 @@ test('cleanup fails closed around reservations and non-test records',()=>{
   assert.match(migration,/AI_RESERVATIONS_PRESENT/);
   assert.match(migration,/UNKNOWN_SUBSCRIPTION_ENVIRONMENT/);
   assert.match(migration,/UNKNOWN_BILLING_OBJECT_ENVIRONMENT/);
+  assert.match(migration,/UNAPPROVED_LEGACY_BILLING_RECORD/);
   assert.match(migration,/UNAPPROVED_LIVE_BILLING_RECORD/);
   assert.match(migration,/ARCHIVE_COUNT_MISMATCH/);
   assert.match(migration,/enable row level security/);
@@ -36,13 +37,14 @@ test('cleanup fails closed around reservations and non-test records',()=>{
 });
 
 test('legacy environments are established explicitly before defaults become available',()=>{
-  const classify=migration.indexOf("when 'sub_1U2M77HEiMUagmivB6G40OLK' then 'live'");
+  const classify=migration.indexOf("when 'sub_1U2M77HEiMUagmivB6G40OLK' then 'legacy_unverified'");
   const defaults=migration.indexOf("alter column stripe_mode set default 'test'");
   assert.ok(classify>0&&defaults>classify);
   assert.doesNotMatch(migration,/add column stripe_mode text not null default 'test'/);
   assert.match(migration,/when 'sub_1UgKxiH8FszCF9JPfsI1nOlz' then 'test'/);
   assert.match(migration,/when 'sub_1UgOFAH8FszCF9JPbbE0nnu8' then 'test'/);
-  assert.match(migration,/stripe_mode text not null check \(stripe_mode in \('test','live','not_applicable'\)\)/);
+  assert.match(migration,/stripe_mode text not null check \(stripe_mode in \('test','live','legacy_unverified','not_applicable'\)\)/);
+  assert.match(migration,/add constraint subscriptions_stripe_mode_check check \(stripe_mode in \('test','live'\)\)/);
   assert.match(migration,/values\(v_run_id,'mixed'/);
 });
 
@@ -70,7 +72,7 @@ test('old or wrong-environment billing webhooks are ignored before claiming',()=
 });
 
 test('rollback is guarded and restores archived rows transactionally',()=>{
-  assert.match(rollback,/canceled historical live subscription deliberately remains in the immutable archive/);
+  assert.match(rollback,/stale legacy subscription deliberately remains in the immutable archive/);
   assert.match(rollbackSql,/\\set ON_ERROR_STOP on/);
   assert.match(rollbackSql,/begin;/);
   assert.match(rollbackSql,/RESTORE_TARGET_NOT_EMPTY/);
