@@ -1,7 +1,9 @@
+import { AdminReviews } from '@/components/PlatformReviews';
 import { useEffect, useState } from 'react';
 import { Loader2, Search, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import ProviderSettings from '@/components/ProviderSettings';
 import * as admin from '@/services/admin';
 
 const ROLES = ['owner', 'user', 'tester', 'support', 'moderator', 'admin'];
@@ -78,10 +80,25 @@ export default function AdminControlCenter() {
   }
 
   async function saveProvider(setting) {
+    if (data?.actor_role !== 'owner' || busy) return;
     const reason = window.prompt('Reason for changing image-provider configuration:');
     if (!reason) return;
     setBusy(true); setError('');
-    try { await admin.updateImageProvider(setting, reason); await load(); }
+    try {
+      setSuccess('');
+      await admin.updateImageProvider(setting, reason);
+      const saved = await admin.getImageProviders();
+      // Do not discard edits to another row when saving this one.
+      setProviders(current => ({ ...saved, settings: saved.settings.map(item =>
+        item.provider_key === setting.provider_key ? item : current.settings.find(old => old.provider_key === item.provider_key) || item
+      ) }));
+      const row = saved.settings.find(item => item.provider_key === setting.provider_key);
+      if (!row || row.model_key !== setting.model_key || row.selection_mode !== setting.selection_mode ||
+          ['enabled', 'priority', 'allow_paid_fallback', 'daily_request_limit', 'daily_spend_limit_usd', 'daily_neuron_limit']
+            .some(field => String(row[field] ?? '') !== String(setting[field] ?? ''))) throw new Error('Saved settings do not match. Refresh before trying again.');
+      setSuccess('Saved ' + setting.provider_key + ': ' + (row.model_key || row.selection_mode));
+      setBusy(false);
+    }
     catch (caught) { setError(caught?.message || 'The image-provider configuration could not be saved.'); setBusy(false); }
   }
 
@@ -133,17 +150,9 @@ export default function AdminControlCenter() {
     </section>
     <section className="rounded-3xl border bg-white p-5"><h2 className="font-display text-2xl font-semibold">Active complimentary credit grants</h2><div className="mt-4 space-y-2">{(data?.credit_grants || []).map((grant) => <div key={grant.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-stone-50 p-3 text-sm"><span>{grant.email || grant.user_id}: {grant.remaining_story_units} story · {grant.remaining_image_units} image, expires {new Date(grant.expires_at).toLocaleDateString()}</span><Button size="sm" variant="outline" onClick={() => void revokeCredits(grant)} disabled={busy}>Revoke</Button></div>)}</div></section>
     <section className="rounded-3xl border bg-white p-5"><h2 className="font-display text-2xl font-semibold">Affiliate management</h2><p className="mt-1 text-sm text-stone-500">Approve applicants, configure commissions, and review referral performance. Payouts remain manual.</p><div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-stone-500"><th className="p-2">Affiliate</th><th className="p-2">Status</th><th className="p-2">Commission</th><th className="p-2">Performance</th><th className="p-2">Earnings</th><th className="p-2">Actions</th></tr></thead><tbody>{affiliates.map((row)=><tr key={row.id} className="border-b"><td className="p-2">{row.display_name}<div className="text-xs text-stone-400">{row.email}</div></td><td className="p-2 capitalize">{row.status}</td><td className="p-2">{(row.commission_bps/100).toFixed(2)}%</td><td className="p-2">{row.clicks} clicks · {row.signups} signups · {row.conversions} sales</td><td className="p-2">{money(row.earnings_cents/100)}</td><td className="p-2"><div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy||data?.actor_role!=='owner'} onClick={()=>void reviewAffiliate(row,'approved')}>Approve</Button><Button size="sm" variant="outline" disabled={busy||data?.actor_role!=='owner'} onClick={()=>void reviewAffiliate(row,'suspended')}>Suspend</Button></div></td></tr>)}</tbody></table></div></section>
+    {data?.actor_role === 'owner' && <AdminReviews />}
     <section className="rounded-3xl border bg-white p-5">
-      <h2 className="font-display text-2xl font-semibold">Image Providers</h2><p className="mt-1 text-sm text-stone-500">Server-side routing, free allowances, paid fallback, and safety caps. Credentials remain in Supabase secrets.</p>
-      <div className="mt-4 space-y-3">{(providers?.settings || []).map((setting) => <div key={setting.provider_key} className="grid gap-3 rounded-xl bg-stone-50 p-4 text-sm md:grid-cols-7 md:items-end">
-        <div><div className="font-semibold capitalize">{setting.provider_key}</div><label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={setting.enabled} disabled={setting.provider_key === 'policy'} onChange={(event) => patchProvider(setting.provider_key, { enabled: event.target.checked })} />Enabled</label></div>
-        {setting.provider_key === 'policy' ? <label>Mode<select className="mt-1 w-full rounded border p-2" value={setting.selection_mode} onChange={(event) => patchProvider(setting.provider_key, { selection_mode: event.target.value })}><option value="openai_only">OpenAI Only</option><option value="free_first">Free First</option><option value="manual">Manual Provider</option></select></label> : <label>Model<input className="mt-1 w-full rounded border p-2" value={setting.model_key || ''} onChange={(event) => patchProvider(setting.provider_key, { model_key: event.target.value })} /></label>}
-        <label>Priority<input type="number" className="mt-1 w-full rounded border p-2" value={setting.priority} onChange={(event) => patchProvider(setting.provider_key, { priority: Number(event.target.value) })} /></label>
-        <label>Daily requests<input type="number" className="mt-1 w-full rounded border p-2" value={setting.daily_request_limit ?? ''} onChange={(event) => patchProvider(setting.provider_key, { daily_request_limit: event.target.value === '' ? null : Number(event.target.value) })} /></label>
-        <label>Daily spend ($)<input type="number" step="0.01" className="mt-1 w-full rounded border p-2" value={setting.daily_spend_limit_usd ?? ''} onChange={(event) => patchProvider(setting.provider_key, { daily_spend_limit_usd: event.target.value === '' ? null : Number(event.target.value) })} /></label>
-        <label>Daily neurons<input type="number" className="mt-1 w-full rounded border p-2" value={setting.daily_neuron_limit ?? ''} onChange={(event) => patchProvider(setting.provider_key, { daily_neuron_limit: event.target.value === '' ? null : Number(event.target.value) })} /></label>
-        <div><label className="flex items-center gap-2"><input type="checkbox" checked={setting.allow_paid_fallback} onChange={(event) => patchProvider(setting.provider_key, { allow_paid_fallback: event.target.checked })} />Paid fallback</label><Button className="mt-2" size="sm" variant="outline" disabled={busy || data?.actor_role !== 'owner'} onClick={() => void saveProvider(setting)}>Save</Button></div>
-      </div>)}</div>
+      <ProviderSettings providers={providers} canEdit={data?.actor_role === 'owner'} busy={busy} patch={patchProvider} save={saveProvider} />
       <div className="mt-5 grid gap-3 md:grid-cols-2"><div><h3 className="font-semibold">Usage · last 7 days</h3>{(providers?.daily_usage || []).map((row) => <p key={`${row.provider_key}-${row.usage_date}`} className="mt-1 text-sm text-stone-600">{row.usage_date} · {row.provider_key}: {row.success_count}/{row.request_count} succeeded · {money(row.estimated_cost_usd)} estimated standard API cost{row.unpriced_success_count ? ` · ${row.unpriced_success_count} unpriced` : ''}</p>)}</div><div><h3 className="font-semibold">Recent provider events</h3>{(providers?.recent_events || []).slice(0, 8).map((event) => <p key={event.id} className="mt-1 text-sm text-stone-600">{event.provider_key} · {event.model_key} · {event.outcome}{event.failure_reason ? ` (${event.failure_reason})` : ''}</p>)}</div></div>
     </section>
     {data?.actor_role==='owner'&&marketplaceSettings&&<section className="rounded-3xl border bg-white p-5"><h2 className="font-display text-2xl font-semibold">Marketplace economics</h2><p className="mt-1 text-sm text-stone-500">The share is snapshotted on each new purchase after payment processing fees and excluding tax. Historical earnings never change retroactively.</p><div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-stone-50 p-4"><div><p className="font-semibold">Author revenue share</p><p className="text-sm text-stone-500">{(marketplaceSettings.author_share_bps/100).toFixed(2)}% author · {(100-marketplaceSettings.author_share_bps/100).toFixed(2)}% platform</p></div><Button variant="outline" disabled={busy} onClick={()=>void saveMarketplaceSettings()}>Change split</Button></div></section>}

@@ -1,3 +1,4 @@
+import { ReviewInvitation } from '@/components/PlatformReviews';
 import { useEffect, useState } from 'react';
 import { CreditCard, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -23,7 +24,9 @@ export default function Billing() {
       {summary.scheduled_plan_key&&<p className="mt-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">Your plan is scheduled to change to {summary.scheduled_plan_key} on {date(summary.scheduled_change_at)}. Current benefits remain available until then.</p>}
       <div className="mt-6 flex flex-wrap gap-3">{summary.can_manage_billing && <Button onClick={manage} disabled={Boolean(opening)} className="rounded-full">{opening === 'portal' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Manage subscription</Button>}<Button asChild variant="outline" className="rounded-full"><Link to="/pricing">View plans</Link></Button></div></section>}
     {summary?.can_buy_credit_packs && <section className="rounded-3xl border border-stone-200 bg-white p-6 md:p-8"><h2 className="font-display text-2xl font-semibold">Add permanent credits</h2><p className="mt-2 text-sm text-stone-500">Available to active Family and Creator subscribers. These credits never expire.</p><div className="mt-5 grid gap-4 md:grid-cols-3">{products.map((product) => <div key={product.product_key} className="rounded-2xl bg-stone-50 p-4"><h3 className="font-semibold">{product.display_name}</h3><p className="mt-1 text-lg font-semibold">{product.price_display}</p><p className="mt-2 text-sm text-stone-500">{product.story_units} story units · {product.image_units} images</p><Button className="mt-4 w-full rounded-full" disabled={Boolean(opening) || !product.available} onClick={() => buy(product.product_key)}>{opening === product.product_key && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{product.available ? 'Buy credits' : 'Coming soon'}</Button></div>)}</div></section>}
-    {error && <p role="alert" className="text-sm text-red-600">{error}</p>}</div>;
+    {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+    <ReviewInvitation />
+  </div>;
 }
 function Usage({ label, remaining, limit }) { const used = Math.max(0, limit - remaining); return <div className="rounded-2xl bg-stone-50 p-4"><p className="text-sm text-stone-500">{label}</p><p className="mt-1 text-2xl font-semibold">{remaining}<span className="text-sm font-normal text-stone-400"> / {limit}</span></p><p className="mt-1 text-xs text-stone-400">{used} used · {remaining} remaining</p><div className="mt-3 h-2 overflow-hidden rounded-full bg-stone-200"><div className="h-full bg-stone-900" style={{ width: `${limit ? Math.min(100, used / limit * 100) : 0}%` }} /></div></div>; }
 function Balance({ label, value, note='Non-expiring balance' }) { return <div className="rounded-2xl bg-amber-50 p-4"><p className="text-sm text-stone-500">{label}</p><p className="mt-1 text-2xl font-semibold">{value || 0}</p><p className="mt-1 text-xs text-stone-400">{note}</p></div>; }

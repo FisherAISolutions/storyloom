@@ -7,7 +7,7 @@
 Server-side defaults are centralized in `config.ts`:
 
 - `gpt-5.6-sol` for structured story, continuation, translation, and vision output. The Responses API uses strict JSON Schema plus application validation. Reasoning effort is `none` to keep these bounded generation calls close to their former latency/cost role.
-- `gpt-image-2` for page/cover generation and reference-photo character edits. The Image API returns base64 bytes, which are signature/size checked and uploaded as PNG without exposing provider URLs.
+- `gpt-image-2` by default, with Owner-selectable `gpt-image-2.6-sunburst` and `gpt-image-2.6-flare`, for page/cover generation and reference-photo character edits. The Image API returns base64 bytes, which are signature/size checked and uploaded as PNG without exposing provider URLs.
 
 These choices follow the current OpenAI guidance for [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [vision inputs](https://developers.openai.com/api/docs/guides/images-vision), and the latest [GPT Image model](https://developers.openai.com/api/docs/guides/image-generation). Model overrides are server secrets only: `OPENAI_TEXT_MODEL`, `OPENAI_VISION_MODEL`, and `OPENAI_IMAGE_MODEL`.
 
@@ -63,3 +63,7 @@ Text generation, translation, and vision consume model input/output tokens; imag
 ## Testing status
 
 Repository contract tests are mock/static validation, not live provider verification. After configuring and deploying, use a normal confirmed account and a non-sensitive test image to verify one short story request, suggestion, translation, photo analysis, page illustration, and cover/portrait. Confirm the generated objects remain private and that another normal account cannot read or overwrite them.
+
+After approval, pause new generation and drain existing requests. Apply 20261226000000_openai_image_sunburst.sql before deploying story-ai: the adapter requires the reservation RPC. Do not run old generation code against a newly selected model. Verify Owner settings before allowing generation and publishing the Vite dist build. Keep gpt-image-2 as the default; the migration preserves all saved selections. In Admin Control Center → Image Providers → OpenAI, an Owner selects Sunburst or Flare, saves with an audit reason, and verifies after reload. The next request reads the saved setting (no redeploy); requests in progress keep their model. OPENAI_IMAGE_MODEL is a server-only fallback for an empty model field, not an override of the Owner. Do not set it for rollout. Settings read failures stop generation. Choose and validate a successor before the scheduled 2027-02-10 shutdown; never silently switch.
+
+Images remain medium 1024x1024 PNG. Complexity is omitted (Sunburst defaults to high); multipart photo edits send only the current file, without prior IDs or the unsupported store field. Stored JSON edit chains are not used. This is not a promise of zero data retention. The OpenAI image response deadline is 120 seconds from handler entry, leaving a nominal 30 seconds of the hosted 150-second idle timeout for storage and finalization. CPU, worker lifetime and network delays can still interrupt persistence; check the saved image and request status after ambiguous failures before authorizing a new ID. No automatic OpenAI retry.

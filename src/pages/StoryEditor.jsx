@@ -1,5 +1,6 @@
+import { ReviewInvitation } from '@/components/PlatformReviews';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { BookOpen, Download, Eye, Globe2, Info, Loader2, Package, Palette, Pencil, Plus, RefreshCw, Save } from 'lucide-react';
 import { generatePageImage, translateStory } from '@/lib/storyStudio';
 import { downloadStoryPdf } from '@/lib/storyPdf';
@@ -21,6 +22,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 
 export default function StoryEditor() {
   const { id } = useParams();
+  const location = useLocation();
   const isMobile = useIsMobile();
   const [story, setStory] = useState(null);
   const [pages, setPages] = useState([]);
@@ -220,6 +222,7 @@ export default function StoryEditor() {
           {communityState?.status === 'published' ? <Button onClick={unpublishCommunity} disabled={sharing} variant="outline" size="sm" className="rounded-full bg-white">Unpublish</Button> : <AlertDialog><AlertDialogTrigger asChild><Button disabled={sharing} variant="outline" size="sm" className="rounded-full bg-white"><Globe2 className="mr-1.5 h-3.5 w-3.5"/> Share to Community</Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Share this story publicly?</AlertDialogTitle><AlertDialogDescription>Your story title, generated cover, story text, and generated illustrations will be publicly viewable. Your account email, original uploaded photo, billing information, and private account details will not be shown.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Keep private</AlertDialogCancel><AlertDialogAction onClick={shareCommunity}>Confirm and share</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>}
         </div>
       </header>
+      {location.state?.justCompleted === id && story.status === 'ready' && <ReviewInvitation key={id} completed />}
 
       {coverOpen && <CoverCreator story={story} onClose={() => setCoverOpen(false)} onSaved={(coverImagePath) => setStory({ ...story, cover_image_path: coverImagePath, _coverRevision: Date.now() })} />}
       {continueOpen && <ContinueStoryModal story={story} pages={pages} onClose={() => setContinueOpen(false)} onDone={onContinueDone} />}

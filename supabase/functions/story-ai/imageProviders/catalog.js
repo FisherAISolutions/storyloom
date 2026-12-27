@@ -1,13 +1,25 @@
 export const IMAGE_PROVIDER_MODES = ['openai_only', 'free_first', 'manual'];
 
-export const IMAGE_MODELS = Object.freeze({
-  'openai:gpt-image-2': {
-    provider: 'openai', model: 'gpt-image-2', paid: true,
+export const DEFAULT_IMAGE_MODEL = 'gpt-image-2';
+
+export function configuredImageModel(override, savedModel) {
+  return savedModel || override?.trim() || DEFAULT_IMAGE_MODEL;
+}
+
+function openAiDefinition(model) {
+  return {
+    provider: 'openai', model, paid: true,
     capabilities: ['text_to_image', 'image_edit', 'single_reference', 'large_reference'],
     // Used only as a conservative pre-request spending-limit reservation.
     // Post-request reporting uses provider token usage and ai_provider_pricing.
     reservationCostUsd: 0.08, estimatedCostUsd: null, estimatedNeurons: null,
-  },
+  };
+}
+
+export const IMAGE_MODELS = Object.freeze({
+  [`openai:${DEFAULT_IMAGE_MODEL}`]: openAiDefinition(DEFAULT_IMAGE_MODEL),
+  'openai:gpt-image-2.6-flare': openAiDefinition('gpt-image-2.6-flare'),
+  'openai:gpt-image-2.6-sunburst': openAiDefinition('gpt-image-2.6-sunburst'),
   'cloudflare:@cf/black-forest-labs/flux-1-schnell': {
     provider: 'cloudflare', model: '@cf/black-forest-labs/flux-1-schnell', paid: false,
     capabilities: ['text_to_image'], estimatedCostUsd: 0.0006336, estimatedNeurons: 57.6,
@@ -31,7 +43,8 @@ export const IMAGE_MODELS = Object.freeze({
 });
 
 export function modelDefinition(provider, model) {
-  return IMAGE_MODELS[`${provider}:${model}`] || null;
+  const key = `${provider}:${model}`;
+  return Object.hasOwn(IMAGE_MODELS, key) ? IMAGE_MODELS[key] : null;
 }
 
 export function supportsCapabilities(definition, required = []) {

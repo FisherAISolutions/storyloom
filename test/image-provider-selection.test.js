@@ -35,3 +35,31 @@ test('only transient availability and quota failures are eligible for safe fallb
   assert.equal(isRetryableProviderFailure({ providerCode: 'PROVIDER_REJECTED' }), false);
 });
 
+test('manual priority fails closed, and free-first cannot spend with a missing free route or missing cap', () => {
+  const [first, , paid] = providers;
+  const select = (rows, mode = 'free_first') => selectImageProviders({
+    providers: rows, mode, requiredCapabilities: ['text_to_image'], allowPaidFallback: true, isPayingCustomer: false,
+  }).map(row => row.provider);
+  assert.deepEqual(select([paid]), []);
+  assert.deepEqual(select([{ ...first, blocked: true, available: false }, paid]), []);
+  assert.deepEqual(select([{ ...first, enabled: false }, paid]), []);
+  assert.deepEqual(select([first, { ...paid, remainingSpendUsd: null }]), ['cloudflare']);
+  assert.deepEqual(select([first, { ...paid, allowPaidFallback: false }]), ['cloudflare']);
+  assert.deepEqual(select([{ ...first, remainingRequests: 0 }, paid], 'manual'), []);
+  assert.deepEqual(select([first, { ...paid, priority: 1 }], 'manual'), ['openai']);
+  assert.deepEqual(select([first, paid], 'manual'), ['cloudflare']);
+  for (const providerCode of ['PROVIDER_CONFIGURATION','PROVIDER_REJECTED','PROVIDER_INVALID_RESPONSE','TIMEOUT']) {
+    assert.equal(isRetryableProviderFailure({ providerCode }), false);
+  }
+});
+
+test('only an explicit staff test may route to Cloudflare in either priority mode', () => {
+  for (const mode of ['manual','free_first']) {
+    for (const isPayingCustomer of [true, undefined]) {
+      const routes = selectImageProviders({ mode, providers, requiredCapabilities:['text_to_image'], allowPaidFallback:true, isPayingCustomer });
+      assert.deepEqual(routes.map(row=>row.provider), ['openai']);
+      assert.deepEqual(selectImageProviders({ mode, providers: providers.slice(0,2), requiredCapabilities:['text_to_image'], isPayingCustomer }), []);
+    }
+  }
+});
+

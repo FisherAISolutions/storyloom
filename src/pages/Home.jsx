@@ -1,3 +1,4 @@
+import PlatformReviews from '@/components/PlatformReviews';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpenCheck, CirclePlay, Download, Globe, Heart, Info, Palette, PencilLine, RefreshCw, Sparkles, Users, Wand2 } from 'lucide-react';
@@ -126,14 +127,7 @@ export default function Home() {
         {communityStories.length ? <div className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{communityStories.map(story => <CommunityStoryCard key={story.slug} story={story}/>)}</div> : <div className="mt-7 rounded-3xl border border-amber-200 bg-amber-50/60 p-8 text-center"><h3 className="font-display text-2xl font-semibold">Be one of the first to share an adventure.</h3><Button asChild className="mt-4 rounded-full"><Link to="/create">Create a Storybook</Link></Button></div>}
       </section>
 
-      <section aria-labelledby="reviews-heading" className="rounded-3xl bg-[#12304b] px-6 py-10 text-white md:px-10">
-        <div className="text-center"><span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[.18em] text-amber-200">Sample testimonials · Example feedback</span><h2 id="reviews-heading" className="mt-4 font-display text-3xl font-semibold">What Families Are Saying</h2><p className="mt-2 text-sm text-slate-300">A look at the kind of feedback MyStorybook AI is built to inspire. These are examples, not verified customer reviews.</p></div>
-        <div className="mt-7 grid gap-4 md:grid-cols-3">{[
-          '“My daughter loved seeing herself as the hero of her own adventure. Being able to edit the pages made it feel truly personal.”',
-          '“Creating a story together was easy, and the custom illustrations made it feel like a real picture book.”',
-          '“I loved being able to change the story and regenerate an illustration when I wanted something different.”',
-        ].map((quote,index)=><blockquote key={quote} className="rounded-2xl bg-white/10 p-5"><div className="text-amber-300" aria-hidden="true">★★★★★</div><p className="mt-3 font-display leading-7">{quote}</p><footer className="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-300">{index===1?'Example family feedback':'Sample parent feedback'}</footer></blockquote>)}</div>
-      </section>
+      <PlatformReviews />
 
       <section className="rounded-3xl border border-stone-200 bg-white px-6 py-10 text-center md:px-10">
         <h2 className="font-display text-3xl font-semibold">Ready to make them the hero?</h2><p className="mx-auto mt-3 max-w-xl text-stone-500">Create a personalized storybook they can return to again and again.</p>

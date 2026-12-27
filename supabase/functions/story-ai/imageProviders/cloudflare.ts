@@ -5,7 +5,7 @@ import { modelDefinition } from './catalog.js';
 const credentials = () => {
   const accountId = Deno.env.get('CLOUDFLARE_ACCOUNT_ID');
   const token = Deno.env.get('CLOUDFLARE_API_TOKEN');
-  if (!accountId || !token) throw providerError('PROVIDER_UNAVAILABLE', 'Cloudflare Workers AI is not configured.', 503);
+  if (!accountId || !token) throw providerError('PROVIDER_CONFIGURATION', 'Cloudflare Workers AI is not configured.', 503);
   return { accountId, token };
 };
 
@@ -40,7 +40,7 @@ export async function generateCloudflareImage({ prompt, model, references = [] }
   references.slice(0, 4).forEach((reference, index) => form.append(`input_image_${index}`, reference, `reference-${index + 1}.png`));
   const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
   if (!response.ok) {
-    const providerCode = response.status === 429 || response.status === 403 ? 'PROVIDER_QUOTA' : response.status >= 500 ? 'PROVIDER_UNAVAILABLE' : 'PROVIDER_REJECTED';
+    const providerCode = response.status === 429 ? 'PROVIDER_QUOTA' : response.status >= 500 ? 'PROVIDER_UNAVAILABLE' : 'PROVIDER_REJECTED';
     throw providerError(providerCode, providerCode === 'PROVIDER_QUOTA' ? 'Cloudflare image allowance is exhausted.' : 'Cloudflare could not complete the image request.', response.status === 429 ? 429 : 502);
   }
   const contentType = response.headers.get('content-type') || '';

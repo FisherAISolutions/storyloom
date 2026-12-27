@@ -183,7 +183,7 @@ export default function CreateStory() {
         if (i === 0) coverPath = imagePath;
       }
       await storiesService.update(story.id, { status: 'ready', cover_image_path: coverPath });
-      navigate(`/story/${story.id}`);
+      navigate(`/story/${story.id}`, { state: { justCompleted: story.id } });
     } catch (e) {
       setProgress('');
       setError(e?.message || 'Story creation stopped before it was complete. Your completed pages were preserved.');

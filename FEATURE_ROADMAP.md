@@ -4,6 +4,8 @@ Legend: `[x]` means implemented and verified at the appropriate recorded level. 
 
 ## A. Existing AI Book Creation
 
+- [ ] Keep GPT Image 2 as default. Owner may select Sunburst or Flare after release; deployment awaiting approval.
+- [ ] Platform reviews — Owner-only moderation ready locally. Disclosures and deployment await separate approvals.
 - [x] Supabase authentication.
 - [x] Character creation.
 - [x] Character image generation.

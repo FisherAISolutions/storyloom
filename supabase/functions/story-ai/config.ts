@@ -1,7 +1,11 @@
+import { configuredImageModel } from './imageProviders/catalog.js';
+
+export const imageOverride = Deno.env.get('OPENAI_IMAGE_MODEL')?.trim();
+
 export const MODELS = Object.freeze({
   TEXT: Deno.env.get('OPENAI_TEXT_MODEL') || 'gpt-5.6-sol',
   VISION: Deno.env.get('OPENAI_VISION_MODEL') || 'gpt-5.6-sol',
-  IMAGE: Deno.env.get('OPENAI_IMAGE_MODEL') || 'gpt-image-2',
+  IMAGE: configuredImageModel(imageOverride, null),
 });
 
 export const STORY_PAGE_COUNTS = new Set([6, 10, 15, 24, 30]);

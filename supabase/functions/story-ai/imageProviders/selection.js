@@ -10,11 +10,18 @@ export function selectImageProviders({ mode, providers, requiredCapabilities, al
     .filter((entry) => !entry.definition.paid || entry.remainingSpendUsd == null || entry.remainingSpendUsd >= entry.definition.reservationCostUsd);
 
   if (mode === 'openai_only') return enabled.filter((entry) => entry.provider === 'openai').slice(0, 1);
-  if (mode === 'manual') return enabled.sort((a, b) => a.priority - b.priority).slice(0, 1);
+  // Free-first and manual Cloudflare trials require an explicit server-side staff entitlement.
+  if (['manual', 'free_first'].includes(mode) && isPayingCustomer !== false) {
+    return enabled.filter(entry => entry.provider === 'openai').slice(0, 1);
+  }
+  if (mode === 'manual') {
+    const primary = providers.filter(row => row.enabled).sort((a,b) => a.priority - b.priority || a.provider.localeCompare(b.provider))[0];
+    return enabled.filter(entry => entry.provider === primary?.provider).slice(0, 1);
+  }
+  if (mode !== 'free_first') return [];
 
-  // Paying customers retain the configured production-quality OpenAI path. Free-first
-  // is limited to staff/test entitlements unless an Owner later creates a plan policy.
-  if (isPayingCustomer) return enabled.filter((entry) => entry.provider === 'openai').slice(0, 1);
+  // Disabling Cloudflare must not turn a staff test into a paid request.
+  if (!providers.some(row => row.provider === 'cloudflare' && row.enabled && !row.blocked)) return [];
   return enabled
     .filter((entry) => !entry.definition.paid || (allowPaidFallback && entry.allowPaidFallback && entry.remainingSpendUsd != null))
     .sort((a, b) => Number(a.definition.paid) - Number(b.definition.paid) || a.priority - b.priority);
@@ -23,4 +30,3 @@ export function selectImageProviders({ mode, providers, requiredCapabilities, al
 export function isRetryableProviderFailure(error) {
   return ['PROVIDER_QUOTA', 'PROVIDER_UNAVAILABLE', 'RATE_LIMIT'].includes(error?.providerCode);
 }
-

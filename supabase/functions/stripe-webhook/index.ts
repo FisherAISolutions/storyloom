@@ -55,6 +55,25 @@ async function recordPaidInvoice(invoice: any) {
   if (recorded.error) throw new BillingError('DATABASE', 'Affiliate commission could not be recorded.', 500);
   const referral = await service.rpc('qualify_customer_referral', { p_referred_user_id: userId, p_invoice_id: invoice.id, p_charge_id: chargeId });
   if (referral.error) throw new BillingError('DATABASE', 'Customer referral could not be recorded.', 500);
+  // Invoice evidence is optional and never part of Checkout fulfillment.
+  if (invoice.livemode === true && invoice.status === 'paid' && !invoice.paid_out_of_band &&
+      !invoice.test_clock && typeof chargeId === 'string' && chargeId.startsWith('ch_')) {
+    return { invoice_id: invoice.id, customer_id: customerId, charge_id: chargeId, user_id: userId };
+  }
+}
+
+function saveReviewEvidence(receipt: NonNullable<Awaited<ReturnType<typeof recordPaidInvoice>>>) {
+  // Never wait for badge storage on Stripe's response path.
+  const runtime = (globalThis as typeof globalThis & { EdgeRuntime?: { waitUntil: (task: Promise<void>) => void } }).EdgeRuntime;
+  if (!runtime?.waitUntil) return;
+  runtime.waitUntil((async () => {
+    try {
+      const result = await service.from('platform_review_receipts').upsert(receipt, {
+        onConflict: 'invoice_id', ignoreDuplicates: true,
+      });
+      if (result.error) console.error('Review receipt unavailable');
+    } catch { console.error('Review receipt unavailable'); }
+  })());
 }
 
 function objectId(value: any) { return typeof value === 'string' ? value : typeof value?.id === 'string' ? value.id : null; }
@@ -185,6 +204,7 @@ Deno.serve(async (request) => {
   if (claim.error) return response({ error: { code: 'DATABASE', message: 'Webhook event could not be claimed.' } }, 500);
   if (!claim.data) return response({ received: true, duplicate: true }, 200);
   try {
+    let receipt: Awaited<ReturnType<typeof recordPaidInvoice>>;
     if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
       const session = event.data?.object; const userId = session?.client_reference_id || session?.metadata?.supabase_user_id; const customerId = typeof session?.customer === 'string' ? session.customer : session?.customer?.id;
       if (userId && customerId) { const mode=stripeMode();const saved = await service.from('stripe_customers').upsert({ user_id: userId, stripe_customer_id: customerId,stripe_mode:mode }, { onConflict: 'user_id,stripe_mode' }); if (saved.error) throw new BillingError('DATABASE', 'Customer mapping failed.', 500); }
@@ -194,7 +214,7 @@ Deno.serve(async (request) => {
       // Checkout completion is reconciliation only for subscriptions. Subscription entitlement still comes only from a valid subscription event.
     } else if (event.type === 'checkout.session.async_payment_failed') { await failMarketplaceCheckout(event.data?.object); await failCreditCheckout(event.data?.object);await completeSubscriptionCheckout(event.data?.object,false); }
     else if (subscriptionEvents.has(event.type)) await syncSubscription(event.data?.object);
-    else if (event.type === 'invoice.paid') await recordPaidInvoice(event.data?.object);
+    else if (event.type === 'invoice.paid') receipt = await recordPaidInvoice(event.data?.object);
     else if (event.type === 'invoice.payment_failed') await syncFailedInvoice(event.data?.object);
     else if (event.type === 'account.updated') await syncSellerAccount(event.data?.object);
     else if (typeof event.type === 'string' && event.type.startsWith('v2.core.account')) { const id=objectId(event.related_object) || objectId(event.data?.object);if(id)await syncSellerAccount(await stripeV2(`core/accounts/${encodeURIComponent(id)}?include[]=configuration.recipient&include[]=requirements&include[]=identity&include[]=defaults`)); }
@@ -204,6 +224,9 @@ Deno.serve(async (request) => {
     else if (event.type === 'charge.dispute.created') await recordPaymentRisk(event.id,event.data?.object?.charge,'chargeback',true);
     else if (event.type === 'radar.early_fraud_warning.created') await recordPaymentRisk(event.id,event.data?.object?.charge,'fraud_warning',true);
     await service.rpc('complete_stripe_webhook_event', { p_event_id: event.id, p_success: true, p_error: null });
+    if (receipt && eventLivemode === true) {
+      try { saveReviewEvidence(receipt); } catch { console.error('Review receipt task unavailable'); }
+    }
     return response({ received: true }, 200);
   } catch (caught) {
     const error = safeFailure(caught); await service.rpc('complete_stripe_webhook_event', { p_event_id: event.id, p_success: false, p_error: error.code });

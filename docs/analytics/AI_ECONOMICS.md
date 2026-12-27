@@ -4,14 +4,14 @@
 
 The admin-only `/admin/ai-economics` dashboard reports privacy-conscious operational estimates. `ai_usage` and `entitlement_usage` are server-written; no prompts, story text, child photos, provider bodies, or media URLs are stored. Costs are **ESTIMATED**, never provider-confirmed billed amounts. Missing usage or pricing remains visibly unpriced rather than becoming zero.
 
-Current production defaults are `gpt-5.6-sol` for text and vision and `gpt-image-2` at `1024x1024`, `medium`, PNG for images and edits.
+Release defaults are `gpt-5.6-sol` for text and vision and `gpt-image-2.6-sunburst` at `1024x1024`, `medium`, PNG for images and edits.
 
 ## Effective-dated official pricing
 
 Verified from official OpenAI documentation on December 3, 2026:
 
 - `gpt-5.6-sol`: $5.00/M non-cached input tokens, $0.50/M cached input tokens, and $30.00/M output tokens, effective December 1, 2026.
-- `gpt-image-2`: $2.50/M text input, $0.625/M cached text input, $4.00/M image input, $1.00/M cached image input, and $15.00/M image output tokens. The deployed direct Images API receives no cached-input discount.
+- [Sunburst](https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst) and [Flare standard pricing](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare), verified December 26, 2026: $5/M text input ($1.25 cached), $8/M image input ($2 cached), $30/M image output. Same standard rates as the December 10 GPT Image 2 correction, not necessarily the same token counts. The detailed estimator leaves ambiguous cached image usage unpriced. The $0.08 provider budget check is a reservation estimate, not a per-image charge or guaranteed ceiling.
 
 Sources: [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol), and [image generation](https://developers.openai.com/api/docs/guides/image-generation).
 

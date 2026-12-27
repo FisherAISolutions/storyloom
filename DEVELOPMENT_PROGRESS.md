@@ -2,7 +2,20 @@
 
 > Update this document at the end of each milestone, not after every small code change. Record only verified results and distinguish local implementation from production deployment.
 
-## Current milestone
+## Approval preparation — not released
+
+- Local policy draft includes deletion, retained records, external copies and support@immagined.com. Confirm mailbox and backup practices before approval. The existing affiliate lines are included in main. Next priority after approved release: finish that system without replaying successful events.
+
+- Keep GPT Image 2; migration does not switch existing settings. Staff-only Cloudflare priority. Existing Owner role only for platform moderation. No production role, billing or data changes. Policy wording and release approval pending.
+- Offline Starter checkout and invoice replay coverage; invoice badge storage runs outside the required billing path. No live events, no backfill. Print enhancement remains a plan only.
+
+## Owner image selection and customer reviews — local only
+
+- Owner-approved Sunburst illustration and corrected reference edit. No additional API calls. Saved model controls routing and estimates, with request holds, explicit fallback controls and no automatic OpenAI retry. Keep private photos out of testing; multipart compatibility does not certify retention.
+- Homepage uses published reviews only. Adults can submit without buying, manage feedback via Billing, and report policy issues. Moderators review all ratings before publication. No seeded reviews. Badge requires live payment evidence, never credits alone.
+- Local validation: 115 focused tests, ESLint, Vite build, disposable PostgreSQL fixtures and network-blocked Chromium with mocked services. Await policy approval and separate release authorization. See docs/PLATFORM_REVIEWS_APPROVAL.md. No remote migrations, payment configuration changes or deployment.
+
+## Previous milestone
 
 The Immagined parent-platform rebrand is deployed. Final prelaunch corrections and the disabled Living Storybooks foundation are being integrated on top of that production baseline. MyStorybook AI remains the existing children's book studio; all premium and commercial activation controls remain disabled.
 
